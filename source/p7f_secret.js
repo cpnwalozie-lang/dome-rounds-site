@@ -29,7 +29,7 @@ function secretShot(){ if(!secAvail()) return; flashAt(SEC.wp.clone(),0xffd23d,7
 function secGrant(k){ SEC.holder=k; SEC.since=performance.now(); if(!(mode==='sandbox')) SEC.used.add(k); secAnnounce(k); if(k===secKey()) secTake(); }
 function secRelease(){ SEC.holder=''; }
 function secretSeen(k,sx){ if(!SEC_READY||!secRef()||!secObj()) return; const now=performance.now();
-  if(sx===1&&!SEC.holder&&SEC.used.size===0&&secLive()){ const f=secFighter(k); if(f&&!f.dead) secGrant(k); }
+  if(sx===1&&!SEC.holder&&SEC.used.size===0&&secLive()){ const f=secFighter(k); if(f&&!f.dead&&guardSecret(f)) secGrant(k); }
   else if(SEC.holder===k&&sx!==2&&now-SEC.since>2500) secRelease(); }
 function secretState(){ if(!SEC_READY) return null; return { h:SEC.holder, u:[...SEC.used].slice(0,12) }; }
 function secretMine(){ if(!SEC_READY) return 0; return SEC.on?2:SEC.claim?1:0; }

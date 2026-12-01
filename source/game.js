@@ -3557,11 +3557,10 @@ let roomApi=null, roomTried=false;
 // Two transports, one shape (join -> {presence, peers, onPeers, leave}):
 //  - on the Claude link: the page's live room
 //  - anywhere else (your website, itch.io, a downloaded copy): direct player-to-player WebRTC via PeerJS
-// Connection layers: direct first (STUN finds each player's public address), then a relay on ports 80/443 (TURN over TLS
-// looks like ordinary https traffic, so strict school/work firewalls let it through). The browser always prefers direct.
-const ICE=[ {urls:['stun:stun.l.google.com:19302','stun:stun.relay.metered.ca:80']},
-  {urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'57b05e3791ff988f8b4ee586',credential:'clngq5n8x0NzjGzm'} ];
-function peerOpts(){ const q=new URLSearchParams(location.search), h=q.get('peer'); const o={config:{iceServers:ICE}}; if(h){ const [host,port]=h.split(':'); Object.assign(o,{host,port:+(port||9000),path:'/',secure:false}); } return o; }
+// This backup link always goes through a relay (TURN on ports 80/443, which strict school/work firewalls let through), never
+// straight between browsers: a direct link shows each player the other's internet address, and that's personal info.
+const ICE=[ {urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'57b05e3791ff988f8b4ee586',credential:'clngq5n8x0NzjGzm'} ];
+function peerOpts(){ const q=new URLSearchParams(location.search), h=q.get('peer'); const o={config:{iceServers:ICE,iceTransportPolicy:'relay'}}; if(h){ const [host,port]=h.split(':'); Object.assign(o,{host,port:+(port||9000),path:'/',secure:false}); } return o; }
 function peerRoomApi(){ if(typeof window.Peer!=='function') return null;
   return { join:(name,role)=>new Promise((resolve,reject)=>{ const hostId='domerounds-'+name; let done=false;
     const fail=code=>{ if(done) return; done=true; try{ peer.destroy(); }catch(e){} reject({code}); };
@@ -3577,7 +3576,7 @@ function peerRoomApi(){ if(typeof window.Peer!=='function') return null;
       c.on('close',()=>{ delete M.conns[c.peer]; delete M.others[c.peer]; if(role==='host') for(const k in M.conns){ const o=M.conns[k]; if(o.open) try{ o.send({__l:c.peer}); }catch(e){} } if(!M.left) emit(); });
       c.on('error',()=>{}); };
     const flush=(now)=>{ const t=performance.now(); if(!now&&t-M.sendT<33) return; M.sendT=t; for(const k in M.conns){ const c=M.conns[k]; if(c.open) try{ c.send(M.mine); }catch(e){} } };
-    const R={ name, presence:async(p)=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
+    const R={ name, host:()=>role==='guest'?hostId:null, presence:async(p)=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
       peers:()=>[{peer:M.me||'me',sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:M.mine,updatedAt:Date.now()}].concat(Object.keys(M.others).map(k=>({peer:k,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:M.others[k],updatedAt:Date.now()}))),
       onPeers:(fn,onErr)=>{ M.handlers.push(fn); if(onErr) M.errH.push(onErr); return ()=>{ M.handlers=M.handlers.filter(h=>h!==fn); }; },
       leave:async()=>{ M.left=true; try{ peer.destroy(); }catch(e){} }, connected:()=>!peer.disconnected };
@@ -3593,15 +3592,15 @@ const DR_SERVER=new URLSearchParams(location.search).get('server')||'https://dom
 function serverRoomApi(base){ if(!base||typeof WebSocket!=='function') return null;
   return { join:(name,role)=>new Promise((resolve,reject)=>{ const me=Math.random().toString(36).slice(2,12);
     let ws; try{ ws=new WebSocket(base.replace(/^http/,'ws').replace(/\/$/,'')+'/room/'+encodeURIComponent(name)+'?role='+role+'&peer='+me); }catch(e){ reject({code:'upstream_error'}); return; }
-    let done=false; const M={mine:{},others:{},handlers:[],sendT:0,left:false};
+    let done=false; const M={mine:{},others:{},handlers:[],sendT:0,left:false,host:null};
     const emit=()=>{ const peers=R.peers(); for(const h of M.handlers.slice()) try{ h({peers,joined:[],left:[],updated:[]}); }catch(e){ console.error(e); } };
     const flush=now=>{ const t=performance.now(); if(!now&&t-M.sendT<40) return; M.sendT=t; if(ws.readyState===1) try{ ws.send(JSON.stringify(M.mine)); }catch(e){} };
-    const R={ name, via:'server', presence:async p=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
+    const R={ name, via:'server', host:()=>M.host, presence:async p=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
       peers:()=>[{peer:me,sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:M.mine,updatedAt:Date.now()}].concat(Object.keys(M.others).map(k=>({peer:k,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:M.others[k],updatedAt:Date.now()}))),
       onPeers:(fn)=>{ M.handlers.push(fn); return ()=>{ M.handlers=M.handlers.filter(h=>h!==fn); }; },
       leave:async()=>{ M.left=true; try{ ws.close(1000,'bye'); }catch(e){} }, connected:()=>ws.readyState===1 };
     ws.onmessage=ev=>{ if(ev.data==='pong') return; let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
-      if(m.t==='hello'){ if(!done){ done=true; resolve(R); flush(true); } }
+      if(m.t==='hello'){ if(typeof m.host==='string') M.host=m.host; if(!done){ done=true; resolve(R); flush(true); } }
       else if(m.t==='err'){ if(!done){ done=true; reject({code:m.code}); } }
       else if(m.t==='p'&&m.d&&typeof m.d==='object'&&!Array.isArray(m.d)){ M.others[m.f]=m.d; emit(); }
       else if(m.t==='joined'){ flush(true); }
@@ -3658,7 +3657,7 @@ function seatLeft(st){ const name=st.n; if(!NET.started){ NET.seats=NET.seats.fi
   NET.seats=NET.seats.filter(x=>x!==st);
   if(fighters.filter(x=>!x.leaving).length<2){ netDrop('Everyone else left the room.'); } }
 // guest: follow the host's seat list; returns false if we had to leave
-function guestLobby(others){ const h=others.find(p=>p.presence.r==='host');
+function guestLobby(others){ const rh=NET.room&&typeof NET.room.host==='function'?NET.room.host():null; const h=others.find(p=>p.presence.r==='host'&&(!rh||p.peer===rh)); // only the real room creator
   if(!h){ if(NET.hostPeer){ netDrop('The host closed the room.'); return false; } return true; }
   NET.hostPeer=h.peer; NET.lastRx=performance.now(); const pr=h.presence; NET.kind=['ffa','2v2'].includes(pr.k)?pr.k:'1v1'; if(typeof pr.map==='string'&&MAPS[pr.map]) NET.hostMap=pr.map;
   if(pr.lob&&Array.isArray(pr.lob.seats)){ const seats=pr.lob.seats.filter(a=>Array.isArray(a)).slice(0,4).map(a=>({p:typeof a[0]==='string'?a[0]:null,n:cleanName(a[1]),b:!!a[2]})); const me=myPeerId(); const mine=seats.findIndex(x=>x.p===me);
@@ -3669,7 +3668,7 @@ function guestLobby(others){ const h=others.find(p=>p.presence.r==='host');
 function netDrop(why){ const inGame=state!=='menu'; netLeave(); if(inGame){ toast(`<b>${why}</b>`,'status'); setTimeout(()=>{ toMenu(); },1200); } else { olView('main'); olMsg(why,true); } }
 // seats -> fighters on this screen (you're always 'player'; the others fill the remaining fighters)
 function netBuildRoster(){ const me=myPeerId(); let k=1; const list=NET.seats.map((st,i)=>{ const mine=st.p===me; const f=mine?player:seatFighter(k++); return {f,slot:i,side:NET.kind==='2v2'?i%2:i,ctl:mine?'local':(st.b&&NET.role==='host'?'ai':'net'),name:mine?myName():st.n,peer:st.b?null:st.p}; });
-  matchKind=NET.kind; setRoster(list); for(const f of fighters){ f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; } NET.hits=[]; NET.hitRej=[]; NET.hitSeen={}; NET.clk={}; /* hitSeq keeps counting up */
+  matchKind=NET.kind; setRoster(list); for(const f of fighters){ guardReset(f); f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; } NET.hits=[]; NET.hitRej=[]; NET.hitSeen={}; NET.clk={}; /* hitSeq keeps counting up */
   if(NET.kind==='1v1'){ player.setTeam(TEAM.player); for(const f of fighters) if(f!==player) f.setTeam(TEAM.bot); } setRivalNames(true); }
 // ---------- hits: the shooter's screen decides ----------
 // A bullet belongs to whichever screen runs its owner. Only that screen decides if it hit someone; everyone else waits for the call.
@@ -3704,7 +3703,7 @@ function netApplyHits(peer,list,hm){ if(isNum(hm)&&hm!==netMatchId()){ NET.dbg.o
   const last=NET.hitSeen[peer]||0; let mx=last;
   for(const h of list){ if(!Array.isArray(h)||h.length<9||!h.every(isNum)||h[0]<=last){ /*DEBUG-START*/if(Array.isArray(h)&&!(h[0]<=last)) netTap('bad',h);/*DEBUG-END*/ continue; } mx=Math.max(mx,h[0]);
     const owner=fighters.find(f=>f.slot===h[1]), tgt=fighters.find(f=>f.slot===h[4]); if(!owner||!tgt||tgt.dead){ /*DEBUG-START*/netTap(!owner?'noowner':!tgt?'notgt':'dead',h);/*DEBUG-END*/ netRej(peer,h,2); continue; }
-    const pos=V3(h[5],h[6],h[7]);
+    const pos=V3(h[5],h[6],h[7]); if(guardHit(peer,owner,tgt,h,pos)){ netRej(peer,h,3); continue; }
     if(tgt.blockActive&&performance.now()-(tgt.domeAt||0)>DOME_GRACE){ /*DEBUG-START*/netTap('blocked',h);/*DEBUG-END*/ netRej(peer,h,1); let bi=bullets.findIndex(b=>b.owner===owner&&b.sid===h[2]&&b.pi===h[3]); if(bi>=0) removeBullet(bi); burst(pos,0xffffff,5,3,0.08,0.3,0); continue; } // their dome was up on the referee's screen: blocked
     let i=bullets.findIndex(b=>b.sid===h[2]&&b.pi===h[3]&&(b.owner===owner||b.ownerSlot0===h[1]));
     let b; if(i>=0) b=bullets[i]; else { b=spawnBullet(owner,pos,V3().subVectors(tgt.center(),pos).normalize().lengthSq()?V3().subVectors(tgt.center(),pos).normalize():V3(0,0,1),{}); i=bullets.indexOf(b); }
@@ -3735,16 +3734,16 @@ function netRx(peer,pr){
 // A new round puts everyone back on their stands. Forget where other players were before, and for a moment ignore any
 // update that still has them far from their own stand: their game hasn't reset yet, and showing it made them flash
 // up in the wrong place (sometimes right on your stand) for a split second.
-function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
+function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.gShot=null; f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
 function netRxFighter(f,d){
   if(Array.isArray(d.ds)){ f.skin=clamp((d.ds[0]|0),0,DOME_SKINS.length-1); f.skinCol=(typeof d.ds[1]==='string'&&/^#[0-9a-f]{6}$/i.test(d.ds[1]))?d.ds[1]:''; }
   const H=f.netHold; if(H&&Array.isArray(d.f)&&d.f.length>=9){ if(performance.now()<H.until&&Math.hypot(d.f[0]-H.x,d.f[2]-H.z)>6) d={...d,f:null}; else f.netHold=null; }
   if(Array.isArray(d.f)&&d.f.length>=9&&d.f.every(isNum)){ const a=d.f, now=performance.now(); const ts=isNum(d.ts)?d.ts:now; const key=f.peer||('b'+f.slot); const off=now-ts; NET.clk[key]=NET.clk[key]===undefined?off:Math.min(NET.clk[key]+0.3,off); // smallest delay seen = best clock match (drifts up slowly)
     f.rs={pos:V3(a[0],a[1],a[2]),vel:V3(a[3],a[4],a[5]),yaw:a[6],pitch:a[7],fl:a[8],at:now};
     f.snaps=f.snaps||[]; const L=f.snaps[f.snaps.length-1]; if(!L||ts>L.ts){ f.snaps.push({ts,pos:f.rs.pos,vel:f.rs.vel,yaw:a[6],pitch:a[7],fl:a[8]}); if(f.snaps.length>12) f.snaps.shift(); } f.clkKey=key; }
-  if(Array.isArray(d.c)){ const ids=d.c.filter(id=>typeof id==='string'&&CARDS[id]).slice(0,80); const key=ids.join(','); if(key!==f.nrCards){ f.nrCards=key; const hp=f.hp; f.setCards(ids); if(state==='fight'||state==='roundover') f.hp=hp; updateCardStrips(); } }
-  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); }
-  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead) doBlock(f,false); f.nrBlock=d.bk; } }
+  if(Array.isArray(d.c)){ const ids=guardCards(f,d.c.filter(id=>typeof id==='string'&&CARDS[id]).slice(0,80)); const key=ids.join(','); if(key!==f.nrCards){ f.nrCards=key; const hp=f.hp; f.setCards(ids); if(state==='fight'||state==='roundover') f.hp=hp; updateCardStrips(); } }
+  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot&&guardShot(f,s)) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); }
+  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead&&guardDome(f)) doBlock(f,false); f.nrBlock=d.bk; } }
 function netRemoteFire(f,s){ if(state!=='fight'||f.dead) return; f.botAim=V3(s[4],s[5],s[6]).normalize(); NET.fireOrigin=V3(s[1],s[2],s[3]); NET.curSid=s[0]; try{ firePellets(f); } finally { NET.fireOrigin=null; NET.curSid=0; } f.burstQueue=0; }
 function netGuestFollow(h){
   const ph=h.ph, rn=h.rn|0;
@@ -3828,7 +3827,7 @@ netReset();
       'match '+netMatchId(),
       'my hits sent '+D.sent+(host?'':'  |  host has dealt with up to #'+D.ack+' of #'+NET.hitSeq),
       (host?'':'host turned down '+D.turned+'  |  bar jumped back '+D.snap),
-      'hits from others: counted '+D.got+'  blocked '+(R[1]||0)+'  too late '+(R[2]||0)+'  old match '+D.old].filter(Boolean).join('\n'); },300); })();
+      'hits from others: counted '+D.got+'  blocked '+(R[1]||0)+'  too late '+(R[2]||0)+'  old match '+D.old, (GUARD.n?'cheats stopped '+GUARD.n+' '+JSON.stringify(GUARD.why):'')].filter(Boolean).join('\n'); },300); })();
 
 // ================= BATTLE: drop-in matches for up to 10 =================
 // Press Play and you land in an open public match (or start a new one). Bots fill the empty spots and step out as people join.
@@ -3848,7 +3847,7 @@ const btName=()=>{ const n=(settings.name||'').trim(); return n||('Player'+(100+
 let btMyName='';
 
 // ---------- seats ----------
-function btNetReset(f){ f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; }
+function btNetReset(f){ guardReset(f); f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; }
 function btHide(f){ f.dead=true; f.hp=0; f.mesh.visible=false; for(const k of ['dome','dome2','domeRing','sawRing','aura','auraRing','statusRing']) if(f[k]) f[k].visible=false; }
 function btSeat(k,seat){ BT.seats[k]=seat; const f=btF(k), me=k===BT.me;
   f.slot=k; f.side=k; f.name=me?btMyName:seat.n; f.lv=seat.b?(DIFF[seat.lv]||DIFF.normal):null; f.peer=(!me&&!seat.b)?seat.p:null; f.ctl=me?'local':(seat.b&&btHost()?'ai':'net');
@@ -3900,7 +3899,7 @@ function btSpawn(f,start){ if(f===player){ BT.spawnT=gameT; BT.pushT=-99; } cons
   f.invulnT=BT_SHIELD; f.life=(f.life|0)+1; f.respawnT=0; aiReset(f); f.setMood('normal',0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); }
 // someone else's fighter came back (their own screen spawned them)
-function btRevive(f,life){ f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
+function btRevive(f,life){ f.gShot=null; f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); ffaBoardKey=''; }
 function btPlaceAll(){ for(const f of fighters) if(btOwns(f)&&!f.dead) btSpawn(f,true); }
 
@@ -4149,7 +4148,8 @@ function btFreeSlot(){ for(let k=0;k<BT_N;k++) if(!BT.seats[k]&&!(k in BT.refill
   let best=-1, bs=1e9; for(let k=0;k<BT_N;k++){ const s=BT.seats[k]; if(!s||!s.b) continue; const f=btF(k); const sc=(f.score|0)*10+(f.dead?0:3); if(sc<bs){ bs=sc; best=k; } }
   if(best>=0) return best; for(const k in BT.refill) return +k; return -1; }
 // guest: follow the host's line-up and scoreboard
-function btFollow(others){ const h=others.find(p=>p.peer===NET.hostPeer&&p.presence.B)||others.find(p=>p.presence.r==='host'&&p.presence.B); if(!h) return;
+// only the player the server says is hosting can run the match (anyone else claiming to be host is ignored)
+function btFollow(others){ const hp=(NET.room&&typeof NET.room.host==='function'&&NET.room.host())||NET.hostPeer; const h=others.find(p=>p.peer===hp&&p.presence.B); if(!h) return;
   NET.hostPeer=h.peer; NET.lastRx=BT.lastHost=performance.now(); const B=h.presence.B; if(!B||!Array.isArray(B.st)) return; const me=myPeerId();
   const mine=B.st.findIndex(s=>Array.isArray(s)&&s[0]===me);
   if(!BT.on){ if(mine<0) return; btJoin(mine,B); return; }
@@ -4506,7 +4506,7 @@ function secretShot(){ if(!secAvail()) return; flashAt(SEC.wp.clone(),0xffd23d,7
 function secGrant(k){ SEC.holder=k; SEC.since=performance.now(); if(!(mode==='sandbox')) SEC.used.add(k); secAnnounce(k); if(k===secKey()) secTake(); }
 function secRelease(){ SEC.holder=''; }
 function secretSeen(k,sx){ if(!SEC_READY||!secRef()||!secObj()) return; const now=performance.now();
-  if(sx===1&&!SEC.holder&&SEC.used.size===0&&secLive()){ const f=secFighter(k); if(f&&!f.dead) secGrant(k); }
+  if(sx===1&&!SEC.holder&&SEC.used.size===0&&secLive()){ const f=secFighter(k); if(f&&!f.dead&&guardSecret(f)) secGrant(k); }
   else if(SEC.holder===k&&sx!==2&&now-SEC.since>2500) secRelease(); }
 function secretState(){ if(!SEC_READY) return null; return { h:SEC.holder, u:[...SEC.used].slice(0,12) }; }
 function secretMine(){ if(!SEC_READY) return 0; return SEC.on?2:SEC.claim?1:0; }
@@ -4553,6 +4553,68 @@ function secretTick(dt){ if(!SEC_READY) return; const S=secObj(), now=performanc
   SEC.halo.visible=SEC.glow.visible=show2;
   if(show2){ const top=hf.center().y+1.0*(hf.mesh.scale.y||1); SEC.halo.position.set(hf.pos.x,top+Math.sin(gameT*3)*0.05,hf.pos.z); SEC.halo.rotation.z+=dt*2; SEC.glow.position.copy(SEC.halo.position); SEC.glow.material.opacity=0.4+Math.sin(gameT*4)*0.15; } }
 /*DEBUG-START*/window.__sec={SEC,SECRET_CARDS,where:()=>[curMapId,matchKind,mode],secretShot,secTake,secDrop,secretReset,secObj,secKey,wp:()=>SEC.wp.toArray(), shoot:()=>{ const o=player.center(); spawnBullet(player,o,V3().subVectors(SEC.wp,o).normalize()); }, kill:f=>{ NET.allowKill=true; try{ killFighter(f||player,null); } finally{ NET.allowKill=false; } }, draft:()=>startDraft(), openSbx:()=>openSandbox(), fire:()=>{ player.fireCd=0; player.ammo=Math.max(1,player.ammo); player.reloading=false; const n0=bullets.length; tryFire(player,true); return bullets.length-n0; }, nb:()=>bullets.length};/*DEBUG-END*/
+
+// ================= REFEREE CHECKS (anti-cheat) =================
+// Each player's game sends its own moves, shots, domes, cards and hits. The player running the match (the host) is the
+// referee: it decides health, knockouts and score. Before, it believed whatever the others sent, so someone who edited
+// their copy of the game could send fake hits, claim 80 cards or keep their dome up forever. Now the referee checks:
+//  - hits: only your own shots, only shots you actually fired, each pellet hits each player once, near where they are
+//  - shots: no faster than your cards allow, counting ammo and reload time (with room to spare for lag)
+//  - cards: no more than the picks you've had (plus the secret's cards if you really hold it)
+//  - domes: not while yours is still cooling down, and never while you hold the secret
+// Anything that fails is ignored, so a cheat does nothing. These checks only run on the referee's screen.
+const GUARD={ n:0, why:{} };
+function refOn(){ return !!NET.on&&(NET.kind==='battle'?(typeof btHost==='function'&&btHost()):NET.role==='host'); }
+function guardFlag(f,why){ GUARD.n++; GUARD.why[why]=(GUARD.why[why]||0)+1; if(f) f.guardN=(f.guardN|0)+1; }
+function guardHolder(f){ try{ return typeof SEC!=='undefined'&&!!SEC.holder&&secFighter(SEC.holder)===f; }catch(e){ return false; } }
+
+// ---- cards: you get one pick per round (one per knockout in Battle, plus your first) ----
+// Between matches their game can still be sending last match's cards for a moment: those get trimmed but don't count as cheating.
+function guardCards(f,ids){ if(!refOn()) return ids;
+  const picks=NET.kind==='battle'?(f.deaths|0)+2:Math.max(1,roundNum|0);
+  const max=picks+(guardHolder(f)?SECRET_CARDS.length:0);
+  if(ids.length<=max) return ids; if(state==='fight') guardFlag(f,'cards'); /*DEBUG-START*/if(window.__gl) window.__gl.push([state,roundNum|0,ids.length,max,NET.mid,Math.round(performance.now())]);/*DEBUG-END*/ return ids.slice(0,max); }
+
+// ---- domes ----
+function guardDome(f){ if(!refOn()) return true;
+  if(guardHolder(f)){ guardFlag(f,'dome'); return false; }
+  if(f.stats.refresh>0) return true;                       // Refresh resets the cooldown when they deal damage; that can arrive a moment later
+  if((f.blockCdT||0)>0.7){ guardFlag(f,'dome'); return false; } // still cooling down here (0.7s of leeway for a laggy connection)
+  return true; }
+
+// ---- shots: a bucket of shots that refills at the rate your ammo and reload allow ----
+function guardShotRate(f){ const s=f.stats, per=1+(s.burst|0), cap=s.ammo*per+3;
+  let rate;
+  if(s.pact>0||s.scavenger>0) rate=per/Math.max(0.035,s.fireInt)*1.5;     // these reload themselves, so allow the full fire rate
+  else { rate=cap/(s.reload*0.75); if(s.tacreload>0) rate=Math.max(rate,cap/(s.blockCd*0.6)); }
+  return {cap,rate}; }
+function guardShot(f,s){ if(!refOn()) return true; const now=performance.now();
+  if(f.dead){ if(!f.gDeadAt) f.gDeadAt=now; if(now-f.gDeadAt>700) return false; } else f.gDeadAt=0;
+  const {cap,rate}=guardShotRate(f); const G=f.gShot||(f.gShot={t:now,n:cap});
+  G.n=Math.min(cap,G.n+(now-G.t)/1000*rate); G.t=now;
+  if(G.n<1){ guardFlag(f,'shots'); return false; }
+  G.n-=1; const ok=f.gSid||(f.gSid=new Map()); ok.set(s[0],now); f.gLastShot=now;
+  if(ok.size>160) for(const [k,t] of ok){ if(now-t>8000) ok.delete(k); else break; }
+  return true; }
+
+// ---- hits: returns why a hit doesn't count, or 0 if it does ----
+function guardHit(peer,owner,tgt,h,pos){ if(!refOn()) return 0; const now=performance.now();
+  if(owner.peer!==peer){ guardFlag(null,'owner'); return 'owner'; }      // you can only report hits from your own shots
+  const sid=h[2]|0, pi=h[3]|0, refl=h[8]>0;
+  if(refl){ if(now-(owner.domeAt||-1e9)>4000){ guardFlag(owner,'reflect'); return 'reflect'; } } // a bounced-back shot needs a dome that was up
+  else { if(!(owner.gSid&&owner.gSid.has(sid))){ guardFlag(owner,'noshot'); return 'noshot'; }    // a shot they actually fired
+    if(pi<0||pi>=Math.max(1,owner.stats.pellets)+1){ guardFlag(owner,'pellet'); return 'pellet'; } }
+  const key=(refl?'r':'')+sid+':'+pi+':'+tgt.slot, seen=owner.gHit||(owner.gHit=new Map());   // each pellet hits each player once
+  if(seen.has(key)){ guardFlag(owner,'twice'); return 'twice'; }
+  const s=owner.stats, big=s.size*(1+4*(s.grow|0))*3;                    // close to where the target really is
+  if(pos.distanceTo(tgt.center())>8+big+tgt.vel.length()*0.6){ guardFlag(owner,'far'); return 'far'; }
+  seen.set(key,now); if(seen.size>300) for(const [k,t] of seen){ if(now-t>10000) seen.delete(k); else break; }
+  return 0; }
+
+// ---- the secret: you have to have fired a shot just now to have hit it ----
+function guardSecret(f){ if(!refOn()) return true; if(!f||f===player) return true; if(performance.now()-(f.gLastShot||-1e9)>4000){ guardFlag(f,'secret'); return false; } return true; }
+function guardReset(f){ f.gShot=null; f.gSid=null; f.gHit=null; f.gDeadAt=0; f.gLastShot=0; }
+/*DEBUG-START*/window.__guard={GUARD,refOn,guardCards,guardDome,guardShot,guardHit};/*DEBUG-END*/
 
 }
 let __started=false; function __go(){ if(__started) return; __started=true; try{ __boot(); }catch(e){ console.error(e); const l=document.getElementById('loading'); if(l) l.textContent='Something broke while loading: '+e.message; } }

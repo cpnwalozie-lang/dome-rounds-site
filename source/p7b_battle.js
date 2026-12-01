@@ -16,7 +16,7 @@ const btName=()=>{ const n=(settings.name||'').trim(); return n||('Player'+(100+
 let btMyName='';
 
 // ---------- seats ----------
-function btNetReset(f){ f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; }
+function btNetReset(f){ guardReset(f); f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; }
 function btHide(f){ f.dead=true; f.hp=0; f.mesh.visible=false; for(const k of ['dome','dome2','domeRing','sawRing','aura','auraRing','statusRing']) if(f[k]) f[k].visible=false; }
 function btSeat(k,seat){ BT.seats[k]=seat; const f=btF(k), me=k===BT.me;
   f.slot=k; f.side=k; f.name=me?btMyName:seat.n; f.lv=seat.b?(DIFF[seat.lv]||DIFF.normal):null; f.peer=(!me&&!seat.b)?seat.p:null; f.ctl=me?'local':(seat.b&&btHost()?'ai':'net');
@@ -68,7 +68,7 @@ function btSpawn(f,start){ if(f===player){ BT.spawnT=gameT; BT.pushT=-99; } cons
   f.invulnT=BT_SHIELD; f.life=(f.life|0)+1; f.respawnT=0; aiReset(f); f.setMood('normal',0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); }
 // someone else's fighter came back (their own screen spawned them)
-function btRevive(f,life){ f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
+function btRevive(f,life){ f.gShot=null; f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); ffaBoardKey=''; }
 function btPlaceAll(){ for(const f of fighters) if(btOwns(f)&&!f.dead) btSpawn(f,true); }
 
@@ -317,7 +317,8 @@ function btFreeSlot(){ for(let k=0;k<BT_N;k++) if(!BT.seats[k]&&!(k in BT.refill
   let best=-1, bs=1e9; for(let k=0;k<BT_N;k++){ const s=BT.seats[k]; if(!s||!s.b) continue; const f=btF(k); const sc=(f.score|0)*10+(f.dead?0:3); if(sc<bs){ bs=sc; best=k; } }
   if(best>=0) return best; for(const k in BT.refill) return +k; return -1; }
 // guest: follow the host's line-up and scoreboard
-function btFollow(others){ const h=others.find(p=>p.peer===NET.hostPeer&&p.presence.B)||others.find(p=>p.presence.r==='host'&&p.presence.B); if(!h) return;
+// only the player the server says is hosting can run the match (anyone else claiming to be host is ignored)
+function btFollow(others){ const hp=(NET.room&&typeof NET.room.host==='function'&&NET.room.host())||NET.hostPeer; const h=others.find(p=>p.peer===hp&&p.presence.B); if(!h) return;
   NET.hostPeer=h.peer; NET.lastRx=BT.lastHost=performance.now(); const B=h.presence.B; if(!B||!Array.isArray(B.st)) return; const me=myPeerId();
   const mine=B.st.findIndex(s=>Array.isArray(s)&&s[0]===me);
   if(!BT.on){ if(mine<0) return; btJoin(mine,B); return; }

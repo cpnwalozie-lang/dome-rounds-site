@@ -7,11 +7,10 @@ let roomApi=null, roomTried=false;
 // Two transports, one shape (join -> {presence, peers, onPeers, leave}):
 //  - on the Claude link: the page's live room
 //  - anywhere else (your website, itch.io, a downloaded copy): direct player-to-player WebRTC via PeerJS
-// Connection layers: direct first (STUN finds each player's public address), then a relay on ports 80/443 (TURN over TLS
-// looks like ordinary https traffic, so strict school/work firewalls let it through). The browser always prefers direct.
-const ICE=[ {urls:['stun:stun.l.google.com:19302','stun:stun.relay.metered.ca:80']},
-  {urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'57b05e3791ff988f8b4ee586',credential:'clngq5n8x0NzjGzm'} ];
-function peerOpts(){ const q=new URLSearchParams(location.search), h=q.get('peer'); const o={config:{iceServers:ICE}}; if(h){ const [host,port]=h.split(':'); Object.assign(o,{host,port:+(port||9000),path:'/',secure:false}); } return o; }
+// This backup link always goes through a relay (TURN on ports 80/443, which strict school/work firewalls let through), never
+// straight between browsers: a direct link shows each player the other's internet address, and that's personal info.
+const ICE=[ {urls:['turn:global.relay.metered.ca:80','turn:global.relay.metered.ca:80?transport=tcp','turn:global.relay.metered.ca:443','turns:global.relay.metered.ca:443?transport=tcp'],username:'57b05e3791ff988f8b4ee586',credential:'clngq5n8x0NzjGzm'} ];
+function peerOpts(){ const q=new URLSearchParams(location.search), h=q.get('peer'); const o={config:{iceServers:ICE,iceTransportPolicy:'relay'}}; if(h){ const [host,port]=h.split(':'); Object.assign(o,{host,port:+(port||9000),path:'/',secure:false}); } return o; }
 function peerRoomApi(){ if(typeof window.Peer!=='function') return null;
   return { join:(name,role)=>new Promise((resolve,reject)=>{ const hostId='domerounds-'+name; let done=false;
     const fail=code=>{ if(done) return; done=true; try{ peer.destroy(); }catch(e){} reject({code}); };
@@ -27,7 +26,7 @@ function peerRoomApi(){ if(typeof window.Peer!=='function') return null;
       c.on('close',()=>{ delete M.conns[c.peer]; delete M.others[c.peer]; if(role==='host') for(const k in M.conns){ const o=M.conns[k]; if(o.open) try{ o.send({__l:c.peer}); }catch(e){} } if(!M.left) emit(); });
       c.on('error',()=>{}); };
     const flush=(now)=>{ const t=performance.now(); if(!now&&t-M.sendT<33) return; M.sendT=t; for(const k in M.conns){ const c=M.conns[k]; if(c.open) try{ c.send(M.mine); }catch(e){} } };
-    const R={ name, presence:async(p)=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
+    const R={ name, host:()=>role==='guest'?hostId:null, presence:async(p)=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
       peers:()=>[{peer:M.me||'me',sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:M.mine,updatedAt:Date.now()}].concat(Object.keys(M.others).map(k=>({peer:k,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:M.others[k],updatedAt:Date.now()}))),
       onPeers:(fn,onErr)=>{ M.handlers.push(fn); if(onErr) M.errH.push(onErr); return ()=>{ M.handlers=M.handlers.filter(h=>h!==fn); }; },
       leave:async()=>{ M.left=true; try{ peer.destroy(); }catch(e){} }, connected:()=>!peer.disconnected };
@@ -43,15 +42,15 @@ const DR_SERVER=new URLSearchParams(location.search).get('server')||'https://dom
 function serverRoomApi(base){ if(!base||typeof WebSocket!=='function') return null;
   return { join:(name,role)=>new Promise((resolve,reject)=>{ const me=Math.random().toString(36).slice(2,12);
     let ws; try{ ws=new WebSocket(base.replace(/^http/,'ws').replace(/\/$/,'')+'/room/'+encodeURIComponent(name)+'?role='+role+'&peer='+me); }catch(e){ reject({code:'upstream_error'}); return; }
-    let done=false; const M={mine:{},others:{},handlers:[],sendT:0,left:false};
+    let done=false; const M={mine:{},others:{},handlers:[],sendT:0,left:false,host:null};
     const emit=()=>{ const peers=R.peers(); for(const h of M.handlers.slice()) try{ h({peers,joined:[],left:[],updated:[]}); }catch(e){ console.error(e); } };
     const flush=now=>{ const t=performance.now(); if(!now&&t-M.sendT<40) return; M.sendT=t; if(ws.readyState===1) try{ ws.send(JSON.stringify(M.mine)); }catch(e){} };
-    const R={ name, via:'server', presence:async p=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
+    const R={ name, via:'server', host:()=>M.host, presence:async p=>{ for(const k in p){ if(p[k]===null) delete M.mine[k]; else M.mine[k]=p[k]; } flush(false); },
       peers:()=>[{peer:me,sameTab:true,isMe:true,kind:'viewer',guest:false,by:null,presence:M.mine,updatedAt:Date.now()}].concat(Object.keys(M.others).map(k=>({peer:k,sameTab:false,isMe:false,kind:'viewer',guest:false,by:null,presence:M.others[k],updatedAt:Date.now()}))),
       onPeers:(fn)=>{ M.handlers.push(fn); return ()=>{ M.handlers=M.handlers.filter(h=>h!==fn); }; },
       leave:async()=>{ M.left=true; try{ ws.close(1000,'bye'); }catch(e){} }, connected:()=>ws.readyState===1 };
     ws.onmessage=ev=>{ if(ev.data==='pong') return; let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
-      if(m.t==='hello'){ if(!done){ done=true; resolve(R); flush(true); } }
+      if(m.t==='hello'){ if(typeof m.host==='string') M.host=m.host; if(!done){ done=true; resolve(R); flush(true); } }
       else if(m.t==='err'){ if(!done){ done=true; reject({code:m.code}); } }
       else if(m.t==='p'&&m.d&&typeof m.d==='object'&&!Array.isArray(m.d)){ M.others[m.f]=m.d; emit(); }
       else if(m.t==='joined'){ flush(true); }
@@ -108,7 +107,7 @@ function seatLeft(st){ const name=st.n; if(!NET.started){ NET.seats=NET.seats.fi
   NET.seats=NET.seats.filter(x=>x!==st);
   if(fighters.filter(x=>!x.leaving).length<2){ netDrop('Everyone else left the room.'); } }
 // guest: follow the host's seat list; returns false if we had to leave
-function guestLobby(others){ const h=others.find(p=>p.presence.r==='host');
+function guestLobby(others){ const rh=NET.room&&typeof NET.room.host==='function'?NET.room.host():null; const h=others.find(p=>p.presence.r==='host'&&(!rh||p.peer===rh)); // only the real room creator
   if(!h){ if(NET.hostPeer){ netDrop('The host closed the room.'); return false; } return true; }
   NET.hostPeer=h.peer; NET.lastRx=performance.now(); const pr=h.presence; NET.kind=['ffa','2v2'].includes(pr.k)?pr.k:'1v1'; if(typeof pr.map==='string'&&MAPS[pr.map]) NET.hostMap=pr.map;
   if(pr.lob&&Array.isArray(pr.lob.seats)){ const seats=pr.lob.seats.filter(a=>Array.isArray(a)).slice(0,4).map(a=>({p:typeof a[0]==='string'?a[0]:null,n:cleanName(a[1]),b:!!a[2]})); const me=myPeerId(); const mine=seats.findIndex(x=>x.p===me);
@@ -119,7 +118,7 @@ function guestLobby(others){ const h=others.find(p=>p.presence.r==='host');
 function netDrop(why){ const inGame=state!=='menu'; netLeave(); if(inGame){ toast(`<b>${why}</b>`,'status'); setTimeout(()=>{ toMenu(); },1200); } else { olView('main'); olMsg(why,true); } }
 // seats -> fighters on this screen (you're always 'player'; the others fill the remaining fighters)
 function netBuildRoster(){ const me=myPeerId(); let k=1; const list=NET.seats.map((st,i)=>{ const mine=st.p===me; const f=mine?player:seatFighter(k++); return {f,slot:i,side:NET.kind==='2v2'?i%2:i,ctl:mine?'local':(st.b&&NET.role==='host'?'ai':'net'),name:mine?myName():st.n,peer:st.b?null:st.p}; });
-  matchKind=NET.kind; setRoster(list); for(const f of fighters){ f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; } NET.hits=[]; NET.hitRej=[]; NET.hitSeen={}; NET.clk={}; /* hitSeq keeps counting up */
+  matchKind=NET.kind; setRoster(list); for(const f of fighters){ guardReset(f); f.rs=null; f.nrShot=-1; f.nrBlock=-1; f.nrCards=''; f.nShots=[]; f.nShotId=0; f.nBlock=0; f.leaving=false; f.snaps=[]; f.lastLocalHit=0; f.myHit=0; } NET.hits=[]; NET.hitRej=[]; NET.hitSeen={}; NET.clk={}; /* hitSeq keeps counting up */
   if(NET.kind==='1v1'){ player.setTeam(TEAM.player); for(const f of fighters) if(f!==player) f.setTeam(TEAM.bot); } setRivalNames(true); }
 // ---------- hits: the shooter's screen decides ----------
 // A bullet belongs to whichever screen runs its owner. Only that screen decides if it hit someone; everyone else waits for the call.
@@ -154,7 +153,7 @@ function netApplyHits(peer,list,hm){ if(isNum(hm)&&hm!==netMatchId()){ NET.dbg.o
   const last=NET.hitSeen[peer]||0; let mx=last;
   for(const h of list){ if(!Array.isArray(h)||h.length<9||!h.every(isNum)||h[0]<=last){ /*DEBUG-START*/if(Array.isArray(h)&&!(h[0]<=last)) netTap('bad',h);/*DEBUG-END*/ continue; } mx=Math.max(mx,h[0]);
     const owner=fighters.find(f=>f.slot===h[1]), tgt=fighters.find(f=>f.slot===h[4]); if(!owner||!tgt||tgt.dead){ /*DEBUG-START*/netTap(!owner?'noowner':!tgt?'notgt':'dead',h);/*DEBUG-END*/ netRej(peer,h,2); continue; }
-    const pos=V3(h[5],h[6],h[7]);
+    const pos=V3(h[5],h[6],h[7]); if(guardHit(peer,owner,tgt,h,pos)){ netRej(peer,h,3); continue; }
     if(tgt.blockActive&&performance.now()-(tgt.domeAt||0)>DOME_GRACE){ /*DEBUG-START*/netTap('blocked',h);/*DEBUG-END*/ netRej(peer,h,1); let bi=bullets.findIndex(b=>b.owner===owner&&b.sid===h[2]&&b.pi===h[3]); if(bi>=0) removeBullet(bi); burst(pos,0xffffff,5,3,0.08,0.3,0); continue; } // their dome was up on the referee's screen: blocked
     let i=bullets.findIndex(b=>b.sid===h[2]&&b.pi===h[3]&&(b.owner===owner||b.ownerSlot0===h[1]));
     let b; if(i>=0) b=bullets[i]; else { b=spawnBullet(owner,pos,V3().subVectors(tgt.center(),pos).normalize().lengthSq()?V3().subVectors(tgt.center(),pos).normalize():V3(0,0,1),{}); i=bullets.indexOf(b); }
@@ -185,16 +184,16 @@ function netRx(peer,pr){
 // A new round puts everyone back on their stands. Forget where other players were before, and for a moment ignore any
 // update that still has them far from their own stand: their game hasn't reset yet, and showing it made them flash
 // up in the wrong place (sometimes right on your stand) for a split second.
-function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
+function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.gShot=null; f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
 function netRxFighter(f,d){
   if(Array.isArray(d.ds)){ f.skin=clamp((d.ds[0]|0),0,DOME_SKINS.length-1); f.skinCol=(typeof d.ds[1]==='string'&&/^#[0-9a-f]{6}$/i.test(d.ds[1]))?d.ds[1]:''; }
   const H=f.netHold; if(H&&Array.isArray(d.f)&&d.f.length>=9){ if(performance.now()<H.until&&Math.hypot(d.f[0]-H.x,d.f[2]-H.z)>6) d={...d,f:null}; else f.netHold=null; }
   if(Array.isArray(d.f)&&d.f.length>=9&&d.f.every(isNum)){ const a=d.f, now=performance.now(); const ts=isNum(d.ts)?d.ts:now; const key=f.peer||('b'+f.slot); const off=now-ts; NET.clk[key]=NET.clk[key]===undefined?off:Math.min(NET.clk[key]+0.3,off); // smallest delay seen = best clock match (drifts up slowly)
     f.rs={pos:V3(a[0],a[1],a[2]),vel:V3(a[3],a[4],a[5]),yaw:a[6],pitch:a[7],fl:a[8],at:now};
     f.snaps=f.snaps||[]; const L=f.snaps[f.snaps.length-1]; if(!L||ts>L.ts){ f.snaps.push({ts,pos:f.rs.pos,vel:f.rs.vel,yaw:a[6],pitch:a[7],fl:a[8]}); if(f.snaps.length>12) f.snaps.shift(); } f.clkKey=key; }
-  if(Array.isArray(d.c)){ const ids=d.c.filter(id=>typeof id==='string'&&CARDS[id]).slice(0,80); const key=ids.join(','); if(key!==f.nrCards){ f.nrCards=key; const hp=f.hp; f.setCards(ids); if(state==='fight'||state==='roundover') f.hp=hp; updateCardStrips(); } }
-  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); }
-  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead) doBlock(f,false); f.nrBlock=d.bk; } }
+  if(Array.isArray(d.c)){ const ids=guardCards(f,d.c.filter(id=>typeof id==='string'&&CARDS[id]).slice(0,80)); const key=ids.join(','); if(key!==f.nrCards){ f.nrCards=key; const hp=f.hp; f.setCards(ids); if(state==='fight'||state==='roundover') f.hp=hp; updateCardStrips(); } }
+  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot&&guardShot(f,s)) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); }
+  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead&&guardDome(f)) doBlock(f,false); f.nrBlock=d.bk; } }
 function netRemoteFire(f,s){ if(state!=='fight'||f.dead) return; f.botAim=V3(s[4],s[5],s[6]).normalize(); NET.fireOrigin=V3(s[1],s[2],s[3]); NET.curSid=s[0]; try{ firePellets(f); } finally { NET.fireOrigin=null; NET.curSid=0; } f.burstQueue=0; }
 function netGuestFollow(h){
   const ph=h.ph, rn=h.rn|0;
@@ -278,4 +277,4 @@ netReset();
       'match '+netMatchId(),
       'my hits sent '+D.sent+(host?'':'  |  host has dealt with up to #'+D.ack+' of #'+NET.hitSeq),
       (host?'':'host turned down '+D.turned+'  |  bar jumped back '+D.snap),
-      'hits from others: counted '+D.got+'  blocked '+(R[1]||0)+'  too late '+(R[2]||0)+'  old match '+D.old].filter(Boolean).join('\n'); },300); })();
+      'hits from others: counted '+D.got+'  blocked '+(R[1]||0)+'  too late '+(R[2]||0)+'  old match '+D.old, (GUARD.n?'cheats stopped '+GUARD.n+' '+JSON.stringify(GUARD.why):'')].filter(Boolean).join('\n'); },300); })();
