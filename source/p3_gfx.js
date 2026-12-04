@@ -1,6 +1,10 @@
 // ================= RENDERER / SCENE =================
 const canvas=$('c');
-const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+// Some laptops refuse the fancy settings but run fine with simpler ones, so try those before giving up.
+// If none work, 3D is switched off in the browser and the loading screen explains how to turn it back on.
+const renderer=(()=>{ const tries=[{antialias:true,powerPreference:'high-performance'},{antialias:false,powerPreference:'default'},{antialias:false,powerPreference:'low-power'}];
+  for(const o of tries){ try{ return new T.WebGLRenderer(Object.assign({canvas},o)); }catch(e){ console.warn('WebGL try failed',o,e&&e.message); } }
+  const err=new Error('3D graphics are switched off in this browser'); err.noWebGL=true; throw err; })();
 let pixelRatio=Math.min(window.devicePixelRatio||1,1.5); renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputEncoding=T.sRGBEncoding;

@@ -375,7 +375,11 @@ const ART=(()=>{
 
 // ================= RENDERER / SCENE =================
 const canvas=$('c');
-const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+// Some laptops refuse the fancy settings but run fine with simpler ones, so try those before giving up.
+// If none work, 3D is switched off in the browser and the loading screen explains how to turn it back on.
+const renderer=(()=>{ const tries=[{antialias:true,powerPreference:'high-performance'},{antialias:false,powerPreference:'default'},{antialias:false,powerPreference:'low-power'}];
+  for(const o of tries){ try{ return new T.WebGLRenderer(Object.assign({canvas},o)); }catch(e){ console.warn('WebGL try failed',o,e&&e.message); } }
+  const err=new Error('3D graphics are switched off in this browser'); err.noWebGL=true; throw err; })();
 let pixelRatio=Math.min(window.devicePixelRatio||1,1.5); renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.outputEncoding=T.sRGBEncoding;
@@ -4617,7 +4621,8 @@ function guardReset(f){ f.gShot=null; f.gSid=null; f.gHit=null; f.gDeadAt=0; f.g
 /*DEBUG-START*/window.__guard={GUARD,refOn,guardCards,guardDome,guardShot,guardHit};/*DEBUG-END*/
 
 }
-let __started=false; function __go(){ if(__started) return; __started=true; try{ __boot(); }catch(e){ console.error(e); const l=document.getElementById('loading'); if(l) l.textContent='Something broke while loading: '+e.message; } }
+let __started=false; function __go(){ if(__started) return; __started=true; try{ __boot(); }catch(e){ console.error(e); const l=document.getElementById('loading'); if(!l) return; if(e&&(e.noWebGL||/webgl/i.test(e.message||''))){ l.innerHTML=NOGL; const b=l.querySelector('button'); if(b) b.onclick=()=>location.reload(); } else l.textContent='Something broke while loading: '+e.message; } }
+const NOGL='<div style="max-width:560px;margin:0 auto;padding:0 22px;text-align:left;font-size:17px;line-height:1.5"><div style="font-size:26px;margin-bottom:10px">Your browser has 3D graphics switched off</div><div style="opacity:.85;margin-bottom:12px">Domes needs them to run. This usually fixes it:</div><ol style="margin:0 0 16px 20px;padding:0"><li>Close every browser window, then open it again.</li><li>Still stuck? In your browser settings, search for <b>graphics acceleration</b> (or hardware acceleration), turn it on, then relaunch.</li><li>Still stuck? Restart your computer, or update its graphics drivers.</li></ol><button style="font:inherit;padding:10px 22px;border:0;border-radius:999px;background:#ff2e88;color:#fff;cursor:pointer">Try again</button></div>';
 try{ Promise.race([document.fonts.load('40px "Lilita One"'), new Promise(r=>setTimeout(r,1500))]).then(__go,__go); }catch(e){ __go(); }
 setTimeout(__go,2000);
 })();
