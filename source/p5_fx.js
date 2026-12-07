@@ -70,6 +70,8 @@ function addField(kind,pos,r,dur,owner,n){
     const d1=new T.Mesh(dg,dm(0xffffff,1)), d2=new T.Mesh(dg,dm(0xffa040,0.7)); for(const d of [d1,d2]){ d.position.y=H; d.renderOrder=10; g.add(d); } fd.d1=d1; fd.d2=d2;
     fd.flow=[]; const fm=new T.MeshBasicMaterial({color:col(0xffc8f4),transparent:true,blending:AB,depthWrite:false}); for(let k=0;k<44;k++){ const m=new T.Mesh(sphGeo,fm); g.add(m); fd.flow.push({m,a:rand(0,6.28),rr:rand(0.25,1)*r*1.9,y:rand(-0.5,1.0)}); }
     const ring=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:col(0x9a3cff),transparent:true,opacity:0.9,depthWrite:false,blending:AB})); ring.rotation.x=-Math.PI/2; ring.position.y=0.05; ring.scale.setScalar(r); g.add(ring); fd.ring=ring; SFX.blackhole(); }
+  else if(kind==='aura'){ const m=domeMat(0xb9a2ff,0.05); setPal(m,owner.auraPal()); const d=new T.Mesh(domeGeo,m); d.scale.setScalar(r); d.renderOrder=4; g.add(d); fd.d=d; fd.m=m; fd.col=owner.auraColor(0)||new T.Color(0xb9a2ff);
+    const ring=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:fd.col.clone(),transparent:true,opacity:0.8,depthWrite:false,blending:T.AdditiveBlending})); ring.rotation.x=-Math.PI/2; ring.position.y=0.04; ring.scale.setScalar(r); g.add(ring); fd.ring=ring; }
   else if(kind==='saw'){ const m=domeMat(0xff5252,0.12); setPal(m,SAW_PAL); const d=new T.Mesh(domeGeo,m); d.scale.setScalar(r); d.renderOrder=7; g.add(d); fd.d=d; fd.m=m;
     const ring=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:col(0xff5252),transparent:true,opacity:0.9,depthWrite:false,blending:T.AdditiveBlending})); ring.rotation.x=-Math.PI/2; ring.position.y=0.05; ring.scale.setScalar(r); g.add(ring); fd.ring=ring; }
   scene.add(g); fields.push(fd);
@@ -97,9 +99,13 @@ function updateFields(dt,t){
         for(let q=0;q<18;q++){ const d=V3(rand(-1,1),rand(-0.2,1),rand(-1,1)).normalize(); spawnShard(c.clone(),d.multiplyScalar(rand(7,14)),[0xff4fd8,0xffffff,0xb07aff,0xffa040][q%4],rand(0.18,0.34),0.9,1); }
         SFX.supernova(); shakeT=Math.max(shakeT,0.75);
         for(const e of (state==='fight'?enemies(fd.owner):[])){ if(e.center().distanceTo(c)>=R*1.35+0.8) continue; e.stunT=Math.max(e.stunT,1.2+0.5*(fd.n-1)); floatText(e.center().add(V3(0,1.2,0)),'SUPERNOVA!','status'); applyDamage(e,15*fd.n,fd.owner,{cause:'nova'}); const pd=V3().subVectors(e.pos,fd.pos); pd.y=0; if(pd.lengthSq()<0.01) pd.set(1,0,0); pd.normalize(); e.vel.x=pd.x*9; e.vel.z=pd.z*9; e.vel.y=Math.max(e.vel.y,6); e.onGround=false; e.knockT=0.35; } } }
+    else if(fd.kind==='aura'){ const u=fd.m.uniforms, fade=Math.min(1,fd.t*5,(1-k)*4); u.opacity.value=0.42*fade; u.time.value=t*0.35; fd.d.rotation.y=t*0.3; fd.ring.rotation.z=t*0.35; fd.ring.material.opacity=0.8*fade; const s=fd.owner.stats;
+      if(s.staticf>0&&Math.random()<dt*(6+2*s.staticf)){ const a=rand(0,6.28), rr=rand(0.3,0.95)*fd.r, p=V3(fd.pos.x+Math.cos(a)*rr,fd.pos.y+rand(0.2,fd.r*0.7),fd.pos.z+Math.sin(a)*rr); sparkLine(p,p.clone().add(V3(rand(-1,1),rand(-0.6,0.6),rand(-1,1)).normalize().multiplyScalar(rand(1,2))),0xffe066,0.18,0.04); }
+      if(s.chill>0&&Math.random()<dt*10) burst(V3(fd.pos.x+rand(-1,1)*fd.r*0.6,fd.pos.y+rand(0.2,fd.r*0.6),fd.pos.z+rand(-1,1)*fd.r*0.6),0xbfe9ff,1,0.6,0.08,0.9,-0.3);
+      if(s.drain>0&&Math.random()<dt*8) burst(V3(fd.pos.x+rand(-1,1)*fd.r*0.6,fd.pos.y+rand(0.2,fd.r*0.6),fd.pos.z+rand(-1,1)*fd.r*0.6),0xff6b9d,1,0.6,0.08,0.8,-0.2); }
     else if(fd.kind==='saw'){ const u=fd.m.uniforms; u.opacity.value=Math.min(1,fd.t*6,(1-k)*5); u.time.value=t; fd.d.rotation.y=t*9; fd.ring.rotation.z=-t*10; fd.ring.material.opacity=0.9*Math.min(1,(1-k)*5);
       if(state==='fight') for(const e of enemies(fd.owner)) if(!e.dead&&e.center().distanceTo(fd.pos)<fd.r+0.5) tickDamage(fd.owner,'sawF'+e.id,40*fd.n,dt,e,'dome',0xff5252,5); }
-    if(fd.t>=fd.dur){ scene.remove(fd.g); if(fd.kind==='saw') fd.m.dispose(); fields.splice(i,1); } }
+    if(fd.t>=fd.dur){ scene.remove(fd.g); if(fd.kind==='saw'||fd.kind==='aura') fd.m.dispose(); fields.splice(i,1); } }
 }
 function clearFields(){ for(const fd of fields) scene.remove(fd.g); fields.length=0; for(const s of stickies) scene.remove(s.m); stickies.length=0; for(const w of empShards){ scene.remove(w.mesh); w.m.dispose(); } empShards.length=0; }
 
@@ -205,7 +211,7 @@ function firePellets(f){
     const d=dir.clone();
     if(n>1||spread>0){ const sp=(n>1?Math.max(spread,0.05):spread); const a=rand(0,Math.PI*2), m=Math.sqrt(Math.random())*sp; const up=Math.abs(d.y)>0.9?V3(1,0,0):V3(0,1,0); const r=V3().crossVectors(d,up).normalize(); const u=V3().crossVectors(r,d).normalize(); d.addScaledVector(r,Math.cos(a)*m).addScaledVector(u,Math.sin(a)*m).normalize(); }
     const rem=f.stats.remote>0&&!NET.fireOrigin; const steer=rem&&i===0&&!(f.isPlayer&&remoteCtl.b);
-    const fr=f.stats.size*1.25; const o2=fr>0.32&&!NET.fireOrigin?origin.clone().addScaledVector(d,Math.min(fr-0.2,1.2)):origin; const b=spawnBullet(f,o2,d,{remote:steer}); b.sid=NET.fireOrigin?(NET.curSid|0):(f.lastSid|0); b.pi=i; b.vol=vol; if(emp) empowerBullet(b,f);
+    const fr=f.stats.size*1.25; const o2=fr>0.32&&!NET.fireOrigin?origin.clone().addScaledVector(d,Math.min(fr-0.2,1.2)):origin; const b=spawnBullet(f,o2,d,{remote:steer}); b.sid=NET.fireOrigin?(NET.curSid|0):(NET.on?(f.lastSid|0):0); b.pi=i; b.vol=vol; if(emp) empowerBullet(b,f);
     if(steer){ lead=b; if(f.isPlayer){ remoteCtl.b=b; const dd=dir; remoteCtl.yaw=Math.atan2(-dd.x,-dd.z); remoteCtl.pitch=Math.asin(clamp(dd.y,-1,1)); } }
     else if(rem){ const L=lead||(f.isPlayer?remoteCtl.b:null); if(L){ b.follow=L; b.fq=new T.Quaternion().setFromUnitVectors(L.vel.clone().normalize(),d); b.life=L.life; } }
   }

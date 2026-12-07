@@ -483,6 +483,10 @@ function updateFighterTimers(f,dt){
     if(es.chill){ f.auraSlow=Math.max(f.auraSlow,Math.min(0.78,0.45+0.12*(es.chill-1))); f.chillIn=true; } if(es.staticf){ f.staticIn=true; f.auraSlow=Math.max(f.auraSlow,0.15+0.05*es.staticf); if(tickDamage(e,'staticAcc'+f.id,12.5*es.staticf,dt,f,'aura',0xffe066,5)){ SFX.zap(); staticZap(e,f); } }
     if(es.drain){ lifeWorm(f,e,'aura'+e.id+'_'+f.id,0.12,1.15); const n=tickDamage(e,'drainAcc'+f.id,11*es.drain,dt,f,'aura',0xff6b9d); if(n&&e.hp<e.maxHp()){ e.hp=Math.min(e.maxHp(),e.hp+n); floatText(e.center().add(V3(0,1,0)),'+'+n,'heal'); } }
     if(Math.random()<dt*7) burst(f.center().add(V3(rand(-0.5,0.5),rand(-0.3,0.6),rand(-0.5,0.5))),e.auraColor(gameT).getHex(),1,0.6,0.07,0.7,-0.2); }
+  if(!f.dead) for(const fd of fields){ if(fd.kind!=='aura'||fd.t>=fd.dur) continue; const e=fd.owner; if(!e||e===f||e.side===f.side) continue; const fc=V3(fd.pos.x,fd.pos.y+0.4,fd.pos.z); if(f.center().distanceTo(fc)>=fd.r+0.3) continue; const es=e.stats; // an aura dome left by an Empower shot
+    if(es.chill){ f.auraSlow=Math.max(f.auraSlow,Math.min(0.78,0.45+0.12*(es.chill-1))); f.chillIn=true; }
+    if(es.staticf){ f.staticIn=true; f.auraSlow=Math.max(f.auraSlow,0.15+0.05*es.staticf); if(tickDamage(e,'staticF'+f.id,12.5*es.staticf,dt,f,'aura',0xffe066,5)){ SFX.zap(); sparkLine(V3(fc.x+rand(-1,1),fc.y+rand(0.2,1.4),fc.z+rand(-1,1)),f.center(),0xffe066,0.2,0.05); } }
+    if(es.drain){ const n=tickDamage(e,'drainF'+f.id,11*es.drain,dt,f,'aura',0xff6b9d); if(n&&!e.dead&&e.hp<e.maxHp()){ e.hp=Math.min(e.maxHp(),e.hp+n); floatText(e.center().add(V3(0,1,0)),'+'+n,'heal'); } } }
 }
 function homeTarget(b){ let best=null, ba=9; const d=b.vel.clone().normalize(); for(const e of enemies(b.owner)){ const a=d.angleTo(V3().subVectors(e.center(),b.pos)); if(a<ba){ ba=a; best=e; } } return best; }
 function updateBullets(dt){

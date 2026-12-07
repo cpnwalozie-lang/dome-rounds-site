@@ -3,7 +3,8 @@
 //
 // EMPOWER: blocking powers up your next shot. It hits harder, flies faster and glows violet, and wherever it lands your
 // dome abilities go off there instead of around you: EMP, Bombs Away, Shockwave, Frost Slam, Overpower, Implode,
-// Silence, Healing Field, Supernova, even a spinning Saw. With Teleport you blink to where it landed.
+// Silence, Healing Field, Supernova, even a spinning Saw. Your aura dome (Static Field, Chilling Presence, Lifestealer) is
+// left there for 4 seconds too. With Teleport you blink to where it landed.
 // Online: the shot carries an "empowered" flag. Every screen plays the landing where its copy of the shot lands
 // (or where the hit was confirmed); each shot's landing only ever plays once per screen.
 //
@@ -22,11 +23,12 @@ function empowerBullet(b,owner){ if(b.emp) return; b.emp=true; b.dmg*=EMP_DMG(ow
   const ring=new T.Mesh(orbRingGeo,empRingMat); ring.scale.setScalar(b.r*2.2); ring.rotation.set(rand(0,3),rand(0,3),0); b.mesh.add(ring); b.ring2=ring; }
 
 function empowerLand(b,pos,target){ if(!b.emp||b.empDone) return; b.empDone=true; const f=b.owner; if(!f||state!=='fight') return;
-  const key=(b.sid?'s'+b.sid:'v'+(b.vol||0)), seen=f.empFired||(f.empFired=new Set()); if(seen.has(key)) return; seen.add(key); if(seen.size>40) seen.delete(seen.values().next().value);
+  const key=(NET.on&&b.sid)?'s'+b.sid:'v'+(b.vol||0), seen=f.empFired||(f.empFired=new Set()); if(seen.has(key)) return; seen.add(key); if(seen.size>40) seen.delete(seen.values().next().value);
   const R=f.domeR()*0.9, c=pos.clone();
   shockRing(V3(c.x,c.y+0.05,c.z),0xb07aff,R*1.3,0.5,R*0.2); shockRing(c.clone(),0xffffff,R*1.05,0.3,R*0.1,V3().subVectors(camera.position,c).normalize());
   flashAt(c,0xb07aff,R*2.4,0.25); burst(c,0xd7b8ff,18,R*2.2,0.08,0.45,0); burst(c,0xffffff,8,R*1.4,0.06,0.3,0); SFX.block();
   domeAbilities(f,c,R,true);
+  if(f.stats.hasAura){ const g=groundAt(c.x,c.z,c.y+0.6,0.1); addField('aura',g===null?c.clone():V3(c.x,g,c.z),Math.max(2.5,f.stats.auraR*0.85),4,f,1); } // and a copy of your aura dome for 4 seconds
   if(f.stats.teleport>0&&!f.dead) empowerBlink(f,c); }
 
 // Teleport + Empower: blink to where the shot landed (the nearest spot you fit)
