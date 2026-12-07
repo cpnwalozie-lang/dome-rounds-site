@@ -105,6 +105,9 @@
   .cd.ready svg{color:#fff}
   .cd.ready{box-shadow:0 0 0 3px var(--ink),0 5px 0 3px rgba(0,0,0,.35),0 0 18px var(--c)}
   .cd.dash{--c:var(--ye)}
+  .cd.aby{--c:#8f4dff}
+  .cd.aby.ready svg{animation:abySpin .5s linear infinite}
+  @keyframes abySpin{to{transform:rotate(-360deg)}}
   .cd.off{filter:grayscale(1) brightness(.6)}
   .cd em{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;letter-spacing:.06em;background:#fff;color:var(--ink);border-radius:5px;padding:1px 6px;box-shadow:0 2px 0 var(--ink);white-space:nowrap}
   #crosshair{--k:0px;position:absolute;left:50%;top:50%;width:0;height:0}
@@ -229,6 +232,7 @@
   .br.tl{left:.9em;top:.3em;border-right:0;border-bottom:0}.br.tr{right:.3em;top:.3em;border-left:0;border-bottom:0}
   .br.bl{left:.3em;bottom:.3em;border-right:0;border-top:0}.br.brr{right:.9em;bottom:.3em;border-left:0;border-top:0}
   .card:hover .br,.card.focus .br{width:2.6em;height:2.6em}
+  .ctitle.long{font-size:1.16em!important;letter-spacing:0!important}
   .ctitle{font-family:var(--disp);font-size:1.5em;line-height:1;text-align:center;color:var(--c);text-transform:uppercase;letter-spacing:.03em;text-shadow:0 0 .5em color-mix(in srgb,var(--c) 60%,transparent);min-height:1em;white-space:nowrap}
   .cmeta{display:flex;justify-content:space-between;align-items:center;font-size:.62em;letter-spacing:.12em;margin-top:.45em;text-transform:uppercase;opacity:.9}
   .ctype{display:inline-flex;align-items:center;gap:.35em;color:var(--c)}
@@ -863,6 +867,7 @@
   </div>
   <div class="abil">
     <div class="cd ready" id="blockCd"><svg viewBox="0 0 24 24"><path d="M3 19a9 9 0 0 1 18 0Z" fill="currentColor"/><path d="M2 21h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><em class="k-block">RMB</em></div>
+    <div class="cd aby" id="abyCd" style="display:none" title="Abyssal Countdown: stand still to charge"><svg viewBox="0 0 24 24"><path d="M12 12m-1.5 0a1.5 1.5 0 1 0 3 0a3.2 3.2 0 1 0 -6.4 0a5 5 0 1 0 10 0a6.8 6.8 0 1 0 -13.6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><em>STILL</em></div>
     <div class="cd dash ready" id="dashCd"><svg viewBox="0 0 24 24"><path d="M13 5l7 7-7 7M4 8l4 4-4 4" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><em>SHIFT</em></div>
   </div>
   <div id="botTag"><b id="botTagName">BOT</b><div class="tb"><div id="botTagFill"></div></div></div>
@@ -898,7 +903,7 @@
 </div>
 
 <div id="start" class="overlay">
-  <div class="stamp">Version 1.20.1<br>© 2026 Nitor Digital<br>Inspired by ROUNDS by Landfall</div>
+  <div class="stamp">Version 1.21.0<br>© 2026 Nitor Digital<br>Inspired by ROUNDS by Landfall</div>
   <div id="tutPop"><div class="tutFace"></div><div class="tutBub"><button id="tutPopX" type="button" aria-label="No thanks">×</button><h4>New here?</h4><p>I'm Coach Kip. Give me two minutes and I'll show you how to play.</p><button class="btn" id="tutPopGo" type="button">START TUTORIAL</button></div></div>
   <div class="shade"></div>
   <div class="side">

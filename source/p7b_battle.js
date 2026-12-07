@@ -68,7 +68,7 @@ function btSpawn(f,start){ if(f===player){ BT.spawnT=gameT; BT.pushT=-99; } cons
   f.invulnT=BT_SHIELD; f.life=(f.life|0)+1; f.respawnT=0; aiReset(f); f.setMood('normal',0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); }
 // someone else's fighter came back (their own screen spawned them)
-function btRevive(f,life){ f.gShot=null; f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
+function btRevive(f,life){ f.gShot=null; f.gRoundAt=performance.now(); f.gAbyEnd=0; f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); ffaBoardKey=''; }
 function btPlaceAll(){ for(const f of fighters) if(btOwns(f)&&!f.dead) btSpawn(f,true); }
 
@@ -294,8 +294,8 @@ function btLeft(k){ const s=BT.seats[k]; if(!s) return; toast(`<b>${esc(s.n)}</b
 
 // ---------- what we send ----------
 function btSend(){ const r=NET.room; if(!r) return; const p=player, ts=Math.round(performance.now());
-  const now=performance.now(), o={ v:3, vr:GAME_VER, cl:BT_MINE.filter(c=>now-c[1]<3500).map(c=>[c[0],Math.round(now-c[1])]), r:NET.role, nm:btMyName, ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ht:NET.hits, hm:BT.mid, ts, lf:p.life|0, dd:p.dead?1:0, sx:secretMine() };
-  if(btHost()&&BT.on){ o.B=btState(); o.bots=fighters.filter(f=>f.ctl==='ai'&&f.active!==false).map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts,lf:f.life|0})); }
+  const now=performance.now(), o={ v:3, vr:GAME_VER, cl:BT_MINE.filter(c=>now-c[1]<3500).map(c=>[c[0],Math.round(now-c[1])]), r:NET.role, nm:btMyName, ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ab:abyOut(p), ht:NET.hits, hm:BT.mid, ts, lf:p.life|0, dd:p.dead?1:0, sx:secretMine() };
+  if(btHost()&&BT.on){ o.B=btState(); o.bots=fighters.filter(f=>f.ctl==='ai'&&f.active!==false).map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts,lf:f.life|0,ab:abyOut(f)})); }
   else { o.B=null; o.bots=null; }
   r.presence(o).catch(()=>{}); }
 function btState(){ const A=fn=>BT.seats.map((s,k)=>s?fn(btF(k)):0);

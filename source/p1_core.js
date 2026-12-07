@@ -109,6 +109,8 @@ const CARDS = {
   tacticalreload:{name:'Tactical Reload',type:'dome',rar:'rare',c:'#62d2a2',tag:'Blocking reloads your blaster',lines:[B25],apply:s=>{s.tacreload+=1;s.blockCdAdd+=0.25;}},
   teleport:   {name:'Teleport',type:'dome',rar:'rare',c:'#a77bff',tag:'Blocking shatters you and snaps you back together further ahead, through anything. Your dome and its effects go off where you land',lines:[['-30%','Block cooldown',1]],apply:s=>{s.teleport+=1;s.blockCdMul*=0.7;}},
   refresh:    {name:'Refresh',type:'dome',rar:'rare',c:'#4de3b3',tag:'Dealing damage gives your block back',lines:[],apply:s=>{s.refresh+=1;}},
+  empower:     {name:'Empower',type:'dome',rar:'rare',c:'#c9a0ff',tag:'Blocking powers up your next shot. It hits harder, flies faster, and sets off your dome abilities where it lands. With Teleport you blink to it',lines:[['+60%','Next shot DMG',1],['+60%','Next shot speed',1],B25],apply:s=>{s.empower+=1;s.blockCdAdd+=0.25;}},
+  abyssalcountdown:{name:'Abyssal Countdown',type:'dome',rar:'rare',c:'#7b2fff',tag:'Stand still to summon dark powers. Fully charged, your dome spins wild and blocks nonstop, setting off your dome abilities, shredding and pulling in anyone close',lines:[['7s','Stand still to charge',1],['5s','Nonstop blocking',1]],apply:s=>{s.abyss+=1;}},
   // ---- aura (always-on dome) ----
   chilling:   {name:'Chilling Presence',type:'aura',rar:'rare',c:'#9fd8ff',tag:'An always-on freezing aura. Anyone inside slows right down and frosts over',lines:[['+25%','HP',1]],apply:s=>{s.chill+=1;s.hp*=1.25;}},
   staticfield:{name:'Static Field',type:'aura',rar:'uncommon',c:'#ffe066',tag:'An always-on aura dome that zaps and slows anyone inside',lines:[B25],apply:s=>{s.staticf+=1;s.blockCdAdd+=0.25;}},
@@ -121,7 +123,7 @@ function computeStats(ids){
   const s={hp:BASE.hp,dmg:BASE.dmg,ammo:BASE.ammo,reloadAdd:0,reloadMul:1,fireInt:BASE.fireInt,speed:BASE.speed,size:BASE.size,
     pellets:1,spread:0,burst:0,bounces:0,ricochet:0,blockCdAdd:0,blockCdMul:1,dome:BASE.dome,jump:1,lifesteal:0,
     poison:0,parasite:0,explosive:0,splash:0,timed:0,toxic:0,cold:0,dazzle:0,grow:0,thruster:0,magnet:0,remote:0,pact:0,scavenger:0,
-    frost:0,shock:0,echo:0,bombs:0,emp:0,heal:0,implode:0,overpower:0,saw:0,silence:0,nova:0,tacreload:0,teleport:0,refresh:0,
+    frost:0,shock:0,echo:0,bombs:0,emp:0,heal:0,implode:0,overpower:0,saw:0,silence:0,nova:0,tacreload:0,teleport:0,refresh:0,empower:0,abyss:0,
     chill:0,staticf:0,drain:0,brawler:0,chase:0,decay:0,phoenix:0,taste:0,move:0,arc:0};
   for(const id of ids){ if(CARDS[id]) CARDS[id].apply(s); }
   s.reload=Math.max(0.3,(BASE.reload+s.reloadAdd)*s.reloadMul);

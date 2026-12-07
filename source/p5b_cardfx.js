@@ -76,7 +76,7 @@ const empBolts=[]; let empGeo=null, empTex=null;
 function empTiles(){ if(empGeo) return; empGeo=new T.CircleGeometry(1,6); const cv=document.createElement('canvas'); cv.width=cv.height=128; const g=cv.getContext('2d'); const hex=(r)=>{ g.beginPath(); for(let k=0;k<6;k++){ const a=k/6*Math.PI*2; g[k?'lineTo':'moveTo'](64+Math.cos(a)*r,64-Math.sin(a)*r); } g.closePath(); };
   hex(60); const gr=g.createRadialGradient(64,64,4,64,64,60); gr.addColorStop(0,'rgba(170,255,246,0.18)'); gr.addColorStop(1,'rgba(90,240,225,0.5)'); g.fillStyle=gr; g.fill(); g.lineJoin='round'; g.strokeStyle='rgba(120,255,240,0.95)'; g.lineWidth=9; hex(55); g.stroke(); g.strokeStyle='#ffffff'; g.lineWidth=3.5; hex(55); g.stroke(); empTex=new T.CanvasTexture(cv); }
 function empBurst(f,c,n){ empTiles(); const R=f.domeR(); const mat=new T.MeshBasicMaterial({map:empTex,color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
-  const cast={hit:new Set(),owner:f,n,mat,reach:20+5*(n-1),d:0,left:0}; const tile=R*0.19;
+  const cast={hit:new Set(),owner:f,n,mat,reach:20+5*(n-1),d:0,left:0,quiet:FX_PULSE}; const tile=R*0.19;
   for(const [el,cnt] of [[0.1,13],[0.45,11],[0.82,8],[1.2,4]]){ const a0=rand(0,6.28); for(let i=0;i<cnt;i++){ const a=a0+(i+(el>0.3&&el<0.6?0.5:0))/cnt*Math.PI*2; const dir=V3(Math.cos(a)*Math.cos(el),Math.sin(el),Math.sin(a)*Math.cos(el));
       const m=new T.Mesh(empGeo,mat); m.position.copy(c).addScaledVector(dir,R); m.quaternion.setFromUnitVectors(V3(0,0,1),dir); m.scale.setScalar(tile); m.renderOrder=8; scene.add(m);
       empBolts.push({m,dir,pos:m.position.clone(),cast,spin:rand(-5,5),tum:V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize(),size:tile}); cast.left++; } }
@@ -85,7 +85,7 @@ function updateEmpBolts(dt){ const sp=20; const seen=new Set();
   for(let i=empBolts.length-1;i>=0;i--){ const b=empBolts[i], C=b.cast; if(!seen.has(C)){ seen.add(C); C.d+=sp*dt; const k=C.d/C.reach; C.mat.opacity=k<0.7?1:Math.max(0,1-(k-0.7)/0.3); }
     b.pos.addScaledVector(b.dir,sp*dt); b.m.position.copy(b.pos); b.m.rotateZ(b.spin*dt); if(C.d>4) b.m.rotateOnAxis(b.tum,dt*3);
     if(Math.random()<dt*6) burst(b.pos,0x7ff7ea,1,0.5,0.06,0.3,0);
-    if(C.mat.opacity>0.25) for(const e of (state==='fight'?enemies(C.owner):[])){ if(C.hit.has(e)||e.distTo(b.pos)>=0.7+b.size*0.6) continue; C.hit.add(e); const n=C.n; applySlow(e,0.6,2.2+0.6*n); applyDamage(e,8*n,C.owner,{cause:'dome'}); burst(e.center(),0x46e0d0,16,5,0.1,0.5,0); flashAt(e.center(),0x7ff7ea,2.6,0.2); floatText(e.center().add(V3(0,1.2,0)),'EMP!','status'); SFX.zap(); }
+    if(C.mat.opacity>0.25) for(const e of (state==='fight'?enemies(C.owner):[])){ if(C.hit.has(e)||e.distTo(b.pos)>=0.7+b.size*0.6) continue; C.hit.add(e); const n=C.n; applySlow(e,0.6,2.2+0.6*n); applyDamage(e,8*n,C.owner,{cause:'dome'}); burst(e.center(),0x46e0d0,16,5,0.1,0.5,0); flashAt(e.center(),0x7ff7ea,2.6,0.2); if(!C.quiet) floatText(e.center().add(V3(0,1.2,0)),'EMP!','status'); SFX.zap(); }
     if(C.d>=C.reach){ scene.remove(b.m); empBolts.splice(i,1); if(--C.left<=0) C.mat.dispose(); } } } // they just fade out at the end, no extra shatter
 function clearEmpBolts(){ const ms=new Set(); for(const b of empBolts){ scene.remove(b.m); if(b.cast&&b.cast.mat) ms.add(b.cast.mat); } for(const m of ms) m.dispose(); empBolts.length=0; }
 

@@ -38,6 +38,7 @@ function guardShot(f,s){ if(!refOn()) return true; const now=performance.now();
   G.n=Math.min(cap,G.n+(now-G.t)/1000*rate); G.t=now;
   if(G.n<1){ guardFlag(f,'shots'); return false; }
   G.n-=1; const ok=f.gSid||(f.gSid=new Map()); ok.set(s[0],now); f.gLastShot=now;
+  if(s[7]===1){ if(f.gEmp&&f.stats.empower>0) f.gEmp=false; else { s[7]=0; guardFlag(f,'empower'); } } // Empower needs a dome first
   if(ok.size>160) for(const [k,t] of ok){ if(now-t>8000) ok.delete(k); else break; }
   return true; }
 
@@ -55,7 +56,12 @@ function guardHit(peer,owner,tgt,h,pos){ if(!refOn()) return 0; const now=perfor
   seen.set(key,now); if(seen.size>300) for(const [k,t] of seen){ if(now-t>10000) seen.delete(k); else break; }
   return 0; }
 
+// ---- Abyssal Countdown: only once it could really have charged (standing still for most of the charge time) ----
+function guardAbyss(f){ if(!refOn()) return true; const now=performance.now(), s=f.stats;
+  if(guardHolder(f)){ guardFlag(f,'abyss'); return false; }
+  const since=now-Math.max(f.gAbyEnd||0,f.gRoundAt||0); if(since<ABY.charge(s.abyss)*0.75*1000){ guardFlag(f,'abyss'); return false; }
+  f.gAbyEnd=now+ABY.dur(s.abyss)*1000; return true; }
 // ---- the secret: you have to have fired a shot just now to have hit it ----
 function guardSecret(f){ if(!refOn()) return true; if(!f||f===player) return true; if(performance.now()-(f.gLastShot||-1e9)>4000){ guardFlag(f,'secret'); return false; } return true; }
-function guardReset(f){ f.gShot=null; f.gSid=null; f.gHit=null; f.gDeadAt=0; f.gLastShot=0; }
+function guardReset(f){ f.gShot=null; f.gSid=null; f.gHit=null; f.gDeadAt=0; f.gLastShot=0; f.gEmp=false; f.gAbyEnd=0; f.gRoundAt=performance.now(); }
 /*DEBUG-START*/window.__guard={GUARD,refOn,guardCards,guardDome,guardShot,guardHit};/*DEBUG-END*/

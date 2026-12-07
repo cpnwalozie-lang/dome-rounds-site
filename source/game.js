@@ -112,6 +112,8 @@ const CARDS = {
   tacticalreload:{name:'Tactical Reload',type:'dome',rar:'rare',c:'#62d2a2',tag:'Blocking reloads your blaster',lines:[B25],apply:s=>{s.tacreload+=1;s.blockCdAdd+=0.25;}},
   teleport:   {name:'Teleport',type:'dome',rar:'rare',c:'#a77bff',tag:'Blocking shatters you and snaps you back together further ahead, through anything. Your dome and its effects go off where you land',lines:[['-30%','Block cooldown',1]],apply:s=>{s.teleport+=1;s.blockCdMul*=0.7;}},
   refresh:    {name:'Refresh',type:'dome',rar:'rare',c:'#4de3b3',tag:'Dealing damage gives your block back',lines:[],apply:s=>{s.refresh+=1;}},
+  empower:     {name:'Empower',type:'dome',rar:'rare',c:'#c9a0ff',tag:'Blocking powers up your next shot. It hits harder, flies faster, and sets off your dome abilities where it lands. With Teleport you blink to it',lines:[['+60%','Next shot DMG',1],['+60%','Next shot speed',1],B25],apply:s=>{s.empower+=1;s.blockCdAdd+=0.25;}},
+  abyssalcountdown:{name:'Abyssal Countdown',type:'dome',rar:'rare',c:'#7b2fff',tag:'Stand still to summon dark powers. Fully charged, your dome spins wild and blocks nonstop, setting off your dome abilities, shredding and pulling in anyone close',lines:[['7s','Stand still to charge',1],['5s','Nonstop blocking',1]],apply:s=>{s.abyss+=1;}},
   // ---- aura (always-on dome) ----
   chilling:   {name:'Chilling Presence',type:'aura',rar:'rare',c:'#9fd8ff',tag:'An always-on freezing aura. Anyone inside slows right down and frosts over',lines:[['+25%','HP',1]],apply:s=>{s.chill+=1;s.hp*=1.25;}},
   staticfield:{name:'Static Field',type:'aura',rar:'uncommon',c:'#ffe066',tag:'An always-on aura dome that zaps and slows anyone inside',lines:[B25],apply:s=>{s.staticf+=1;s.blockCdAdd+=0.25;}},
@@ -124,7 +126,7 @@ function computeStats(ids){
   const s={hp:BASE.hp,dmg:BASE.dmg,ammo:BASE.ammo,reloadAdd:0,reloadMul:1,fireInt:BASE.fireInt,speed:BASE.speed,size:BASE.size,
     pellets:1,spread:0,burst:0,bounces:0,ricochet:0,blockCdAdd:0,blockCdMul:1,dome:BASE.dome,jump:1,lifesteal:0,
     poison:0,parasite:0,explosive:0,splash:0,timed:0,toxic:0,cold:0,dazzle:0,grow:0,thruster:0,magnet:0,remote:0,pact:0,scavenger:0,
-    frost:0,shock:0,echo:0,bombs:0,emp:0,heal:0,implode:0,overpower:0,saw:0,silence:0,nova:0,tacreload:0,teleport:0,refresh:0,
+    frost:0,shock:0,echo:0,bombs:0,emp:0,heal:0,implode:0,overpower:0,saw:0,silence:0,nova:0,tacreload:0,teleport:0,refresh:0,empower:0,abyss:0,
     chill:0,staticf:0,drain:0,brawler:0,chase:0,decay:0,phoenix:0,taste:0,move:0,arc:0};
   for(const id of ids){ if(CARDS[id]) CARDS[id].apply(s); }
   s.reload=Math.max(0.3,(BASE.reload+s.reloadAdd)*s.reloadMul);
@@ -338,6 +340,10 @@ const ART=(()=>{
     tacticalreload:H=>H.dome(100,68,{cls:'a-domepop'})+H.g(100,0.9,{mood:'happy'})+H.cycle(198,60,22)+H.orb(184,120,6)+H.orb(200,120,6)+H.orb(216,120,6),
     teleport:H=>`<g opacity=".4">${H.g(50,0.9,{cls:'',mood:'sleepy'})}</g><path d="M 84 110 h 54" stroke="#fff" stroke-width="4" stroke-dasharray="3 9" stroke-linecap="round" class="a-dash"/>`+H.star(170,60,16,6,4,'#fff',{w:2,cls:'a-blink'})+H.dome(176,54,{cls:'a-domepop'})+H.g(176,0.9,{mood:'happy'}),
     refresh:H=>H.g(54,0.95,{mood:'happy'})+H.streak(104,118,140,112,4)+H.star(162,104,22,10,8,'#fff',{cls:'a-pulse'})+`<g class="a-bob"><path d="M 172 62 a 24 24 0 0 1 48 0 Z" fill="#fff" stroke="#0b1026" stroke-width="3" stroke-linejoin="round"/></g>`+H.cycle(196,38,15),
+    empower:H=>H.dome(48,40,{op:0.16,cls:'a-domepop'})+H.g(48,0.82,{mood:'angry'})+H.speed(92,125,34)+H.streak(106,125,170,125,7,0.85)+H.orb(176,125,13,{cls:'a-pulse'})+H.dome(190,46,{dash:true,op:0.12,w:3,cls:'a-domepop'})+H.star(190,78,14,6,4,'#fff',{w:0,stroke:'none',cls:'a-blink'}),
+    abyssalcountdown:H=>{ let d=''; const cx=120, cy=170, R=74; for(let i=0;i<=12;i++){ const a=Math.PI+i/12*Math.PI, a2=Math.PI+(i+0.5)/12*Math.PI; d+=(i?'L':'M')+n(cx+Math.cos(a)*R)+' '+n(cy+Math.sin(a)*R)+(i<12?' L'+n(cx+Math.cos(a2)*(R-13))+' '+n(cy+Math.sin(a2)*(R-13))+' ':''); }
+      let ticks=''; for(let i=0;i<7;i++){ const a=Math.PI*1.08+i/6*Math.PI*0.84; ticks+=`<circle cx="${n(cx+Math.cos(a)*(R+12))}" cy="${n(cy+Math.sin(a)*(R+12))}" r="3.4" fill="#fff" opacity="${n(0.35+i*0.1)}"/>`; }
+      return H.dome(120,62,{op:0.34,w:4})+`<g class="a-spinfast" style="transform-origin:120px 170px"><path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linejoin="round" filter="url(#fGlow)"/></g><g class="a-pulse">${ticks}</g>`+H.g(120,0.82,{mood:'angry'}); },
     chilling:H=>H.rings(120,90)+H.g(120,0.95,{})+H.flake(52,110,8)+H.flake(188,104,8)+H.flake(80,64,7)+H.flake(160,62,7)+H.flake(120,40,6),
     staticfield:H=>H.rings(120,90)+H.g(120,0.95,{mood:'angry'})+H.bolt(52,100,1.5)+H.bolt(190,96,1.5)+H.bolt(84,54,1.2)+H.bolt(160,52,1.2),
     lifestealer:H=>H.rings(110,84)+H.g(100,0.95,{mood:'happy'})+H.g(190,0.6,{dark:true,flip:true,mood:'hurt',cannon:false,cls:'a-shake'})+`<path d="M 178 104 Q 150 70 124 96" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="5 6" class="a-dash"/>`+H.heart(160,74,1.2)+H.heart(140,68,1),
@@ -2033,7 +2039,8 @@ class Fighter{
     this.domeMat=domeMat(tc.light,0.1); const dome=new T.Mesh(domeGeo,this.domeMat); dome.visible=false; dome.renderOrder=6; scene.add(dome); this.dome=dome;
     this.domeMat2=domeMat(0xffffff,0.02); const dome2=new T.Mesh(domeGeo,this.domeMat2); dome2.visible=false; dome2.renderOrder=5; scene.add(dome2); this.dome2=dome2;
     const dr=new T.Mesh(ringGeo,new T.MeshBasicMaterial({color:col(tc.light),transparent:true,opacity:0.9,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})); dr.rotation.x=-Math.PI/2; dr.visible=false; dr.renderOrder=5; scene.add(dr); this.domeRing=dr;
-    const saw=new T.Group(); const toothGeo=new T.ConeGeometry(0.09,0.22,4); const toothMat=basic({color:0xff5252}); for(let i=0;i<22;i++){ const a=i/22*Math.PI*2; const tt=new T.Mesh(toothGeo,toothMat); tt.position.set(Math.cos(a),0.06,Math.sin(a)); tt.rotation.z=-Math.PI/2; tt.rotation.y=-a; saw.add(tt); } saw.visible=false; scene.add(saw); this.sawRing=saw;
+    const saw=new T.Group(); const toothGeo=new T.ConeGeometry(0.09,0.22,4); const toothMat=basic({color:0xff5252}); for(let i=0;i<22;i++){ const a=i/22*Math.PI*2; const tt=new T.Mesh(toothGeo,toothMat); tt.position.set(Math.cos(a),0.06,Math.sin(a)); tt.rotation.z=-Math.PI/2; tt.rotation.y=-a; saw.add(tt); } saw.visible=false; scene.add(saw); this.sawRing=saw; this.sawTeeth=toothMat;
+    { const ag=new T.RingGeometry(0.92,1,64,1); const am=new T.MeshBasicMaterial({color:col(0xa070ff),transparent:true,opacity:0.95,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}); const arc=new T.Mesh(ag,am); arc.rotation.x=-Math.PI/2; arc.visible=false; arc.renderOrder=6; scene.add(arc); this.abyArc=arc; } // Abyssal Countdown charge ring
     this.auraMat=domeMat(0xb9a2ff,0.05); const aura=new T.Mesh(domeGeo,this.auraMat); aura.visible=false; aura.renderOrder=4; scene.add(aura); this.aura=aura;
     const ar=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:col(0xc9b8ff),transparent:true,opacity:0.85,depthWrite:false,blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})); ar.rotation.x=-Math.PI/2; ar.visible=false; ar.renderOrder=3; scene.add(ar); this.auraRing=ar;
     const shd=new T.Mesh(new T.CircleGeometry(0.55,24),new T.MeshBasicMaterial({color:0x05070f,transparent:true,opacity:0.35,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})); shd.rotation.x=-Math.PI/2; shd.renderOrder=2; scene.add(shd); this.shadow=shd;
@@ -2051,7 +2058,7 @@ class Fighter{
     this.blockCdT=0; this.blockActive=false; this.blockT=0; this.dashCdT=0; this.dashT=0;
     this.slowT=0; this.slowAmt=0; this.stunT=0; this.poisons=[]; this.dead=false; this.vel.set(0,0,0);
     this.burstQueue=0; this.burstT=0; this.echoT=-1; this.echoCount=0; this.mood='normal'; this.moodT=0; this.hitFlash=0; this.auraSlow=0; this.squash=0;
-    this.brawlT=0; this.tasteT=0; this.refreshCd=0; this.silenceT=0; this.invulnT=0; this.sawT=0; this.decayPool=0; this.decayAcc=0; this.dazzleN=0; this.dazzleT=0; this.thrusters=[]; this.phoenixUsed=0; this.chasing=false; this.domeHitAge=9; this.respawnT=0; this.lastHitBy=null; this.tetherV=null; this.coldT=0; this.blinkPending=0; this.chillIn=false; this.knockT=0; this.tpHide=0; this.tpPop=0;
+    this.brawlT=0; this.tasteT=0; this.refreshCd=0; this.silenceT=0; this.invulnT=0; this.sawT=0; this.decayPool=0; this.decayAcc=0; this.dazzleN=0; this.dazzleT=0; this.thrusters=[]; this.phoenixUsed=0; this.chasing=false; this.domeHitAge=9; this.respawnT=0; this.lastHitBy=null; this.tetherV=null; this.coldT=0; this.blinkPending=0; this.chillIn=false; this.knockT=0; this.tpHide=0; this.tpPop=0; this.abyC=0; this.abyT=0; this.abyP=0; this.abyCr=0; this.abyHolding=false; this.empReady=false;
     this.mesh.visible=true; this.dome.visible=false; this.dome2.visible=false; this.domeRing.visible=false; this.sawRing.visible=false;
   }
   center(){ return V3(this.pos.x,this.pos.y+this.bodyY,this.pos.z); }
@@ -2139,15 +2146,17 @@ class Fighter{
     const dc=this.domeC(), R=this.domeR(); this.domeHitAge+=dt;
     if(typeof player!=='undefined'&&this===player){ this.skin=clamp(settings.domeSkin|0,0,DOME_SKINS.length-1); this.skinCol=settings.domeCol||''; }
     this.useSkin();
-    const sawing=this.sawT>0&&!this.dead;
-    if((this.blockActive&&!this.dead)||sawing||this.domePreview){
-      let sc=R, fade=1, flash=this.previewFlash||0;
+    const aby=this.abyT>0&&!this.dead, sawing=(this.sawT>0||aby)&&!this.dead; // Abyssal Countdown spins like a saw, only meaner
+    const abyK=(this.stats.abyss>0&&!aby&&!this.dead&&typeof state!=='undefined'&&state==='fight')?abyCharge01(this):0, ghost=abyK>0.3&&!this.blockActive&&!sawing; // charging: a faint deep-purple dome fades in
+    if(this.abyArc){ const show=abyK>0.02&&!this.dead; this.abyArc.visible=show; if(show){ const gy=groundAt(this.pos.x,this.pos.z,this.pos.y+0.5,0.3); this.abyArc.position.set(this.pos.x,(gy===null?this.pos.y:gy)+0.07,this.pos.z); this.abyArc.scale.setScalar(Math.max(1.1,R*0.42)); this.abyArc.rotation.z=Math.PI/2; this.abyArc.geometry.setDrawRange(0,Math.max(6,Math.ceil(64*abyK)*6)); this.abyArc.material.opacity=abyK>=0.999?1:0.55+0.4*abyK; } }
+    if((this.blockActive&&!this.dead)||sawing||this.domePreview||ghost){
+      let sc=R, fade=1, flash=this.previewFlash||0; if(ghost&&!this.blockActive){ fade=(abyK-0.3)/0.7*0.28; sc=R*(0.9+0.1*abyK); }
       if(this.blockActive){ const el=CFG.blockDuration-this.blockT; const k=Math.min(1,el/0.09); const e=1-Math.pow(1-k,3); const settle=clamp((el-0.09)/0.16,0,1); sc=Math.max(this.height+0.3,R*(0.35+0.65*e)*(1.12-0.12*settle)); if(sc>R*1.12) sc=Math.max(R*(0.35+0.65*e)*(1.12-0.12*settle),Math.min(sc,this.height+0.3)); fade=sawing?1:Math.min(1,this.blockT/0.12); flash=Math.max(0,1-el/0.2); }
-      const u=this.domeMat.uniforms; this.dome.visible=true; this.dome.position.copy(dc); this.dome.scale.setScalar(sc); this.dome.rotation.y=sawing? t*9 : t*0.25; u.opacity.value=fade; u.time.value=t; u.flash.value=flash; u.hitAge.value=this.domeHitAge; u.hitDir.value.copy(this.domeHitDir).applyAxisAngle(UP,-this.dome.rotation.y); const myPal=(this.skin===0&&this.skinCol)?[new T.Color(this.skinCol),...this.cardPal].slice(0,4):this.domePal; setPal(this.domeMat,(sawing&&this.skin===0&&!this.skinCol)?SAW_PAL:myPal);
+      const u=this.domeMat.uniforms; this.dome.visible=true; this.dome.position.copy(dc); this.dome.scale.setScalar(sc); this.dome.rotation.y=aby? t*17 : sawing? t*9 : ghost? t*(0.3+2.5*abyK) : t*0.25; u.opacity.value=fade; u.time.value=t; u.flash.value=flash; u.hitAge.value=this.domeHitAge; u.hitDir.value.copy(this.domeHitDir).applyAxisAngle(UP,-this.dome.rotation.y); const myPal=(this.skin===0&&this.skinCol)?[new T.Color(this.skinCol),...this.cardPal].slice(0,4):this.domePal; setPal(this.domeMat,(aby||ghost)?ABY_PAL:(sawing&&this.skin===0&&!this.skinCol)?SAW_PAL:myPal);
       this.skinTint.copy(skinTint(this.skin,this.skinCol)); u.skin.value=this.skin; u.tint.value.copy(this.skinTint); this.useSkin();
       const u2=this.domeMat2.uniforms; this.dome2.visible=true; this.dome2.position.copy(dc); this.dome2.scale.setScalar(sc*0.93); this.dome2.rotation.y=-t*0.6; if(this.skin){ this.dome2.visible=false; } u2.opacity.value=fade*0.55; u2.time.value=t*0.7+3; u2.flash.value=flash*0.5; u2.hitAge.value=9; u2.skin.value=this.skin; u2.tint.value.copy(this.skinTint);
       this.domeRing.visible=true; this.domeRing.position.set(dc.x,dc.y+0.03,dc.z); this.domeRing.scale.setScalar(sc*1.02); this.domeRing.material.opacity=0.9*fade;
-      this.sawRing.visible=sawing; if(sawing){ this.sawRing.position.set(dc.x,dc.y+0.05,dc.z); this.sawRing.scale.set(R,1+R*0.4,R); this.sawRing.rotation.y=-t*10; }
+      this.sawRing.visible=sawing; if(sawing){ this.sawRing.position.set(dc.x,dc.y+0.05,dc.z); this.sawRing.scale.set(R,1+R*0.4,R); this.sawRing.rotation.y=aby?-t*18:-t*10; this.sawTeeth.color.setHex(aby?0xa070ff:0xff5252); }
     } else { this.dome.visible=false; this.dome2.visible=false; this.domeRing.visible=false; this.sawRing.visible=false;
       if(this.warmT>0&&!this.dead){ this.warmT--; this.dome.visible=true; this.domeMat.uniforms.opacity.value=0; this.dome.position.copy(this.center()); this.dome.scale.setScalar(0.05); } } // draw it once, invisibly, so the style's shader is ready before your first block
     const aR=this.auraR(), ac=aR>0? this.auraColor(t):null;
@@ -2182,7 +2191,7 @@ function spawnBullet(owner,origin,dir,o={}){
   const b={pos:origin.clone(),vel:dir.clone().multiplyScalar(s.speed),r,dmg:s.dmg,owner,s,bounces:s.bounces,life:o.remote?5:3.5,mesh:g,ring,tail,bounced:false,dist:0,age:0,remote:!!o.remote,tint:tint||owner.team.light,k:1};
   bullets.push(b); return b;
 }
-function placeBulletMesh(b,dt){ b.mesh.position.copy(b.pos); b.mesh.scale.setScalar(b.k*(1+Math.sin(b.age*40)*0.06)); b.ring.rotation.x+=dt*9; b.ring.rotation.y+=dt*6; const sp=b.vel.length(); const d=b.vel.clone().multiplyScalar(1/Math.max(0.01,sp)); const len=Math.min(b.dist,clamp(sp*0.05,0.6,3.4)); b.tail.visible=len>0.15; b.tail.scale.set(b.r*0.8*b.k,len,b.r*0.8*b.k); b.tail.quaternion.setFromUnitVectors(UP,d.clone().negate()); b.tail.position.copy(b.pos).addScaledVector(d,-len/2); }
+function placeBulletMesh(b,dt){ b.mesh.position.copy(b.pos); b.mesh.scale.setScalar(b.k*(1+Math.sin(b.age*40)*0.06)); b.ring.rotation.x+=dt*9; b.ring.rotation.y+=dt*6; if(b.ring2){ b.ring2.rotation.x-=dt*12; b.ring2.rotation.z+=dt*7; } const sp=b.vel.length(); const d=b.vel.clone().multiplyScalar(1/Math.max(0.01,sp)); const len=Math.min(b.dist,clamp(sp*0.05,0.6,3.4)); b.tail.visible=len>0.15; b.tail.scale.set(b.r*0.8*b.k,len,b.r*0.8*b.k); b.tail.quaternion.setFromUnitVectors(UP,d.clone().negate()); b.tail.position.copy(b.pos).addScaledVector(d,-len/2); }
 function removeBullet(i){ const b=bullets[i]; b.gone=true; scene.remove(b.mesh); scene.remove(b.tail); if(remoteCtl.b===b) remoteCtl.b=null; bullets.splice(i,1); }
 // sparks
 const partPool=[];
@@ -2212,7 +2221,7 @@ function updateExplosions(dt){ for(let i=explosions.length-1;i>=0;i--){ const e=
 // floating text
 const floatPool=[]; const floatLayer=$('floats');
 for(let i=0;i<26;i++){ const d=document.createElement('div'); d.className='float'; floatLayer.appendChild(d); floatPool.push({el:d,active:false,t:0,pos:V3(),dx:0}); }
-function floatText(pos,text,cls){ const f=floatPool.find(p=>!p.active)||floatPool[0]; f.active=true; f.t=0; f.pos.copy(pos); f.dx=rand(-20,20); f.el.textContent=text; f.el.className='float '+(cls||''); f.el.style.display='block'; }
+function floatText(pos,text,cls){ if(FX_PULSE&&cls==='status') return; const f=floatPool.find(p=>!p.active)||floatPool[0]; f.active=true; f.t=0; f.pos.copy(pos); f.dx=rand(-20,20); f.el.textContent=text; f.el.className='float '+(cls||''); f.el.style.display='block'; }
 const _proj=V3();
 function updateFloats(dt){ for(const f of floatPool){ if(!f.active) continue; f.t+=dt; if(f.t>0.95){ f.active=false; f.el.style.display='none'; continue; } _proj.copy(f.pos); _proj.y+=f.t*1.3; _proj.project(camera); if(_proj.z>1){ f.el.style.display='none'; continue; } f.el.style.display='block'; const pop=f.t<0.12? 0.6+f.t/0.12*0.7 : 1.3-Math.min(0.3,(f.t-0.12)*2); f.el.style.transform=`translate(-50%,-50%) translate(${((_proj.x+1)/2*window.innerWidth+f.dx*f.t).toFixed(1)}px,${((1-_proj.y)/2*window.innerHeight).toFixed(1)}px) scale(${pop.toFixed(2)}) rotate(${(f.dx*0.3).toFixed(1)}deg)`; f.el.style.opacity=String(1-Math.max(0,(f.t-0.6)/0.35)); } }
 
@@ -2232,6 +2241,8 @@ function addField(kind,pos,r,dur,owner,n){
     const d1=new T.Mesh(dg,dm(0xffffff,1)), d2=new T.Mesh(dg,dm(0xffa040,0.7)); for(const d of [d1,d2]){ d.position.y=H; d.renderOrder=10; g.add(d); } fd.d1=d1; fd.d2=d2;
     fd.flow=[]; const fm=new T.MeshBasicMaterial({color:col(0xffc8f4),transparent:true,blending:AB,depthWrite:false}); for(let k=0;k<44;k++){ const m=new T.Mesh(sphGeo,fm); g.add(m); fd.flow.push({m,a:rand(0,6.28),rr:rand(0.25,1)*r*1.9,y:rand(-0.5,1.0)}); }
     const ring=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:col(0x9a3cff),transparent:true,opacity:0.9,depthWrite:false,blending:AB})); ring.rotation.x=-Math.PI/2; ring.position.y=0.05; ring.scale.setScalar(r); g.add(ring); fd.ring=ring; SFX.blackhole(); }
+  else if(kind==='saw'){ const m=domeMat(0xff5252,0.12); setPal(m,SAW_PAL); const d=new T.Mesh(domeGeo,m); d.scale.setScalar(r); d.renderOrder=7; g.add(d); fd.d=d; fd.m=m;
+    const ring=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:col(0xff5252),transparent:true,opacity:0.9,depthWrite:false,blending:T.AdditiveBlending})); ring.rotation.x=-Math.PI/2; ring.position.y=0.05; ring.scale.setScalar(r); g.add(ring); fd.ring=ring; }
   scene.add(g); fields.push(fd);
   const mine=fields.filter(f=>f.kind===kind&&f.owner===owner); if(mine.length>6){ const old=mine[0]; old.t=old.dur; }
   return fd;
@@ -2257,7 +2268,9 @@ function updateFields(dt,t){
         for(let q=0;q<18;q++){ const d=V3(rand(-1,1),rand(-0.2,1),rand(-1,1)).normalize(); spawnShard(c.clone(),d.multiplyScalar(rand(7,14)),[0xff4fd8,0xffffff,0xb07aff,0xffa040][q%4],rand(0.18,0.34),0.9,1); }
         SFX.supernova(); shakeT=Math.max(shakeT,0.75);
         for(const e of (state==='fight'?enemies(fd.owner):[])){ if(e.center().distanceTo(c)>=R*1.35+0.8) continue; e.stunT=Math.max(e.stunT,1.2+0.5*(fd.n-1)); floatText(e.center().add(V3(0,1.2,0)),'SUPERNOVA!','status'); applyDamage(e,15*fd.n,fd.owner,{cause:'nova'}); const pd=V3().subVectors(e.pos,fd.pos); pd.y=0; if(pd.lengthSq()<0.01) pd.set(1,0,0); pd.normalize(); e.vel.x=pd.x*9; e.vel.z=pd.z*9; e.vel.y=Math.max(e.vel.y,6); e.onGround=false; e.knockT=0.35; } } }
-    if(fd.t>=fd.dur){ scene.remove(fd.g); fields.splice(i,1); } }
+    else if(fd.kind==='saw'){ const u=fd.m.uniforms; u.opacity.value=Math.min(1,fd.t*6,(1-k)*5); u.time.value=t; fd.d.rotation.y=t*9; fd.ring.rotation.z=-t*10; fd.ring.material.opacity=0.9*Math.min(1,(1-k)*5);
+      if(state==='fight') for(const e of enemies(fd.owner)) if(!e.dead&&e.center().distanceTo(fd.pos)<fd.r+0.5) tickDamage(fd.owner,'sawF'+e.id,24*fd.n,dt,e,'dome',0xff5252); }
+    if(fd.t>=fd.dur){ scene.remove(fd.g); if(fd.kind==='saw') fd.m.dispose(); fields.splice(i,1); } }
 }
 function clearFields(){ for(const fd of fields) scene.remove(fd.g); fields.length=0; for(const s of stickies) scene.remove(s.m); stickies.length=0; for(const w of empShards){ scene.remove(w.mesh); w.m.dispose(); } empShards.length=0; }
 
@@ -2312,6 +2325,7 @@ function impactExtras(b,pos,target){
   if(s.explosive>0) explode(pos.clone(),(2.4+0.5*(s.explosive-1))*A,dmg*(1+0.25*(s.explosive-1)),b.owner,false);
   else if(s.splash>0){ const r=(1.3+0.1*s.splash)*A; spawnExplosionFx(pos,r,b.owner.color); for(const f of fighters){ if(f.dead||f.active===false||f.side===b.owner.side||f===target) continue; if(f.distTo(pos)<r+0.52) applyDamage(f,(s.splash+dmg*0.3)*P,b.owner,{cause:'blast'}); } }
   if(s.toxic>0){ const g=groundAt(pos.x,pos.z,pos.y+0.6,0.1); if(g!==null) addField('toxic',V3(pos.x,g,pos.z),(2.3+0.3*(s.toxic-1))*A,4*P,b.owner,s.toxic*P); }
+  if(b.emp) empowerLand(b,pos,target);
   if(s.timed>0){ const m=new T.Mesh(sphGeo,basic({color:0xffb347})); m.scale.setScalar((0.2+b.r*0.6)*A); const gl=sprite(0xffb347,1.6,0.9); m.add(gl); gl.scale.setScalar(6); scene.add(m); stickies.push({target:target||null,off:target? pos.clone().sub(target.pos):null,pos:pos.clone(),t:0,dmg:dmg*(target?0.6:1)*(1+0.3*(s.timed-1)),owner:b.owner,m,r:2.1*A,ms:A}); }
 }
 // where a stuck rocket points now: it rides on the body, so it turns when they turn
@@ -2355,13 +2369,14 @@ function firePellets(f){
   else dir=f.botAim? f.botAim.clone():f.aimDir();
   const at=(f.isPlayer&&settings.assist&&f.stats.remote===0)? assistTarget(origin,dir) : null;
   if(at){ const tgt=at.center(); const tf=tgt.distanceTo(origin)/f.stats.speed; tgt.addScaledVector(at.vel,Math.min(tf,0.7)*0.9); const want=V3().subVectors(tgt,origin).normalize(); const lim=(pad.used||TOUCH.on)?0.28:0.2, ang=dir.angleTo(want); if(ang<lim&&hasLOS(origin,at.center())) dir.lerp(want,ang<lim*0.5?1:0.85).normalize(); }
-  if(NET.on&&!NET.fireOrigin&&(f.isPlayer||(f.ctl==='ai'&&NET.role==='host'))) netRecordShot(origin,dir,f);
+  let emp=false; if(NET.fireOrigin){ emp=!!NET.curEmp; if(emp){ const S=f.empSids||(f.empSids=new Set()); S.add(NET.curSid|0); if(S.size>24) S.delete(S.values().next().value); } } else if(f.empReady&&f.stats.empower>0){ emp=true; f.empReady=false; } // Empower (p5c_power)
+  if(NET.on&&!NET.fireOrigin&&(f.isPlayer||(f.ctl==='ai'&&NET.role==='host'))) netRecordShot(origin,dir,f,emp);
   const n=f.stats.pellets, spread=f.stats.spread; let lead=null; f.volN=(f.volN||0)+1; const vol=f.id*100000+f.volN;
   for(let i=0;i<n;i++){
     const d=dir.clone();
     if(n>1||spread>0){ const sp=(n>1?Math.max(spread,0.05):spread); const a=rand(0,Math.PI*2), m=Math.sqrt(Math.random())*sp; const up=Math.abs(d.y)>0.9?V3(1,0,0):V3(0,1,0); const r=V3().crossVectors(d,up).normalize(); const u=V3().crossVectors(r,d).normalize(); d.addScaledVector(r,Math.cos(a)*m).addScaledVector(u,Math.sin(a)*m).normalize(); }
     const rem=f.stats.remote>0&&!NET.fireOrigin; const steer=rem&&i===0&&!(f.isPlayer&&remoteCtl.b);
-    const fr=f.stats.size*1.25; const o2=fr>0.32&&!NET.fireOrigin?origin.clone().addScaledVector(d,Math.min(fr-0.2,1.2)):origin; const b=spawnBullet(f,o2,d,{remote:steer}); b.sid=NET.fireOrigin?(NET.curSid|0):(f.lastSid|0); b.pi=i; b.vol=vol;
+    const fr=f.stats.size*1.25; const o2=fr>0.32&&!NET.fireOrigin?origin.clone().addScaledVector(d,Math.min(fr-0.2,1.2)):origin; const b=spawnBullet(f,o2,d,{remote:steer}); b.sid=NET.fireOrigin?(NET.curSid|0):(f.lastSid|0); b.pi=i; b.vol=vol; if(emp) empowerBullet(b,f);
     if(steer){ lead=b; if(f.isPlayer){ remoteCtl.b=b; const dd=dir; remoteCtl.yaw=Math.atan2(-dd.x,-dd.z); remoteCtl.pitch=Math.asin(clamp(dd.y,-1,1)); } }
     else if(rem){ const L=lead||(f.isPlayer?remoteCtl.b:null); if(L){ b.follow=L; b.fq=new T.Quaternion().setFromUnitVectors(L.vel.clone().normalize(),d); b.life=L.life; } }
   }
@@ -2369,7 +2384,8 @@ function firePellets(f){
   burst(origin,f.team.light,4,3.5,0.06,0.22,0);
 }
 // A shot that meets a dome bounces straight back at whoever fired it, carrying everything it had (poison, ice, rockets, blasts...)
-function reflectBullet(b,e){ const src=b.owner; b.owner=e; b.reflected=(b.reflected||0)+1; b.follow=null; if(b.remote){ b.remote=false; if(remoteCtl.b===b) remoteCtl.b=null; }
+// (a dome also soaks up an Empowered shot's power)
+function reflectBullet(b,e){ const src=b.owner; b.owner=e; b.emp=false; b.reflected=(b.reflected||0)+1; b.follow=null; if(b.remote){ b.remote=false; if(remoteCtl.b===b) remoteCtl.b=null; }
   const c=e.domeC(); const n=V3().subVectors(b.pos,c); if(n.lengthSq()<1e-4) n.set(0,1,0); n.normalize(); const sp=Math.max(b.vel.length(),20);
   let d; if(src&&!src.dead&&src!==e) d=V3().subVectors(src.center(),b.pos).normalize(); else d=b.vel.clone().reflect(n).normalize(); if(d.dot(n)<-0.2) d.addScaledVector(n,0.6).normalize();
   b.vel.copy(d).multiplyScalar(sp); b.pos.copy(c).addScaledVector(n,e.domeR()+b.r*(b.k||1)+0.08); b.life=Math.max(b.life,2.6); b.bounced=false; b.age=0;
@@ -2384,22 +2400,29 @@ function doBlock(f,isEcho,afterBlink){
   SFX.block(); const c=f.domeC(), R=f.domeR(); if(f.isPlayer&&!isEcho) matchStats.blocks++;
   shockRing(V3(c.x,c.y+0.05,c.z),f.team.light,R*1.3,0.5,R*0.2); shockRing(V3(c.x,c.y+0.07,c.z),0xffffff,R*1.05,0.3,R*0.1); flashAt(V3(c.x,c.y+R*0.5,c.z),f.team.light,R*2.4,0.25); burst(f.center(),f.team.light,12,R*2.4,0.08,0.35,0);
   for(let i=bullets.length-1;i>=0;i--){ const b=bullets[i]; if(b.owner!==f && b.pos.distanceTo(c)<R+b.r) reflectBullet(b,f); }
+  domeAbilities(f,c,R,false);
+  if(s.empower>0){ if(!f.empReady&&!isEcho&&f.isPlayer) floatText(f.center().add(V3(0,1.5,0)),'EMPOWERED','status'); f.empReady=true; f.gEmp=true; } // next shot is powered up (p5c_power)
+  if(s.tacreload>0){ f.ammo=s.ammo; f.reloading=false; if(f.isPlayer) SFX.tick(); }
+  if(s.echo>0&&!isEcho){ f.echoT=0.65; f.echoCount=s.echo; }
+}
+// Every on-block dome ability, around a point: your dome (a normal block) or where an Empower shot landed (land=true)
+function domeAbilities(f,c,R,land){ const s=f.stats, P0=land?c:f.pos, C0=land?c:f.center(); let GP=c;
+  if(land){ const g=groundAt(c.x,c.z,c.y+0.6,0.1); GP=g===null?c.clone():V3(c.x,g,c.z); }
   for(const e of enemies(f)){ const ed=e.center().distanceTo(c);
   if(ed<R+0.6){
     if(s.silence>0){ e.silenceT=Math.max(e.silenceT,2.5+1.5*s.silence); floatText(e.center().add(V3(0,1.5,0)),'SILENCED','status'); }
     if(s.frost>0){ applySlow(e,Math.min(0.8,0.5+0.1*s.frost),2.0+1.0*s.frost); floatText(e.center().add(V3(0,1.2,0)),'FROZEN!','status'); burst(e.center(),0xa8ecff,14,4,0.1,0.7,0.3); shockRing(V3(e.pos.x,e.pos.y+0.06,e.pos.z),0xa8ecff,1.6,0.5); }
     if(s.overpower>0){ applyDamage(e,0.15*f.maxHp()*s.overpower,f,{cause:'dome'}); burst(e.center(),0xff6f91,12,6,0.12,0.5,0); }
-    if(s.shock>0&&!e.dead){ const dir=V3().subVectors(e.pos,f.pos); dir.y=0; if(dir.lengthSq()<0.01) dir.set(rand(-1,1),0,rand(-1,1)); dir.normalize(); const force=20+6*(s.shock-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,8.2); e.onGround=false; e.knockT=0.55; e.stunT=Math.max(e.stunT,0.3); burst(e.center(),0xffffff,14,8,0.1,0.4,0); flashAt(e.center(),0x5b9dff,3,0.2); floatText(e.center().add(V3(0,1.2,0)),'LAUNCHED!','status'); if(e.isPlayer) shakeT=0.35; shockRing(V3(c.x,c.y+0.08,c.z),0xffffff,R*2.6,0.45,R*0.6); shockRing(V3(c.x,c.y+0.1,c.z),0x5b9dff,R*3.4,0.6,R*0.8); }
+    if(s.shock>0&&!e.dead){ const dir=V3().subVectors(e.pos,P0); dir.y=0; if(dir.lengthSq()<0.01) dir.set(rand(-1,1),0,rand(-1,1)); dir.normalize(); const force=20+6*(s.shock-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,8.2); e.onGround=false; e.knockT=0.55; e.stunT=Math.max(e.stunT,0.3); burst(e.center(),0xffffff,14,8,0.1,0.4,0); flashAt(e.center(),0x5b9dff,3,0.2); floatText(e.center().add(V3(0,1.2,0)),'LAUNCHED!','status'); if(e.isPlayer) shakeT=0.35; shockRing(V3(c.x,c.y+0.08,c.z),0xffffff,R*2.6,0.45,R*0.6); shockRing(V3(c.x,c.y+0.1,c.z),0x5b9dff,R*3.4,0.6,R*0.8); }
   }
-  if(s.implode>0&&ed<R*2+1&&!(s.shock>0&&ed<R+0.6)){ const dir=V3().subVectors(f.pos,e.pos); dir.y=0; if(dir.lengthSq()>0.3){ dir.normalize(); const force=13+4*(s.implode-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,3.5); e.onGround=false; floatText(e.center().add(V3(0,1.2,0)),'PULLED!','status'); for(let i=0;i<4;i++) ghostAt(e.center().lerp(f.center(),i/5),0x8f7bff); } shockRing(V3(c.x,c.y+0.08,c.z),0x8f7bff,R*0.3,0.45,R*2); }
+  if(s.implode>0&&ed<R*2+1&&!(s.shock>0&&ed<R+0.6)){ const dir=V3().subVectors(P0,e.pos); dir.y=0; if(dir.lengthSq()>0.3){ dir.normalize(); const force=13+4*(s.implode-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,3.5); e.onGround=false; floatText(e.center().add(V3(0,1.2,0)),'PULLED!','status'); for(let i=0;i<4;i++) ghostAt(e.center().lerp(C0,i/5),0x8f7bff); } shockRing(V3(c.x,c.y+0.08,c.z),0x8f7bff,R*0.3,0.45,R*2); }
   }
-  if(s.bombs>0){ const n=6+3*(s.bombs-1); const a0=rand(0,6.28); for(let i=0;i<n;i++){ const a=a0+i/n*Math.PI*2; spawnBomb(f,f.center(),V3(Math.cos(a),0,Math.sin(a)),R); } }
-  if(s.emp>0){ const m=domeMat(0x46e0d0,0.1); setPal(m,[new T.Color(0x46e0d0),new T.Color(0xa8f7ee),new T.Color(f.team.light)]); const mesh=new T.Mesh(domeGeo,m); mesh.position.copy(c); mesh.renderOrder=7; mesh.scale.setScalar(R); scene.add(mesh); empShards.push({mesh,m,c:c.clone(),r0:R,r1:R*2.3,t:0,dur:0.45,owner:f,n:s.emp,hit:new Set(fighters)}); empBurst(f,c,s.emp); SFX.zap(); }
-  if(s.heal>0) addField('heal',c.clone(),R,4,f,s.heal);
-  if(s.nova>0){ const fw=f.forward(); const p=V3(c.x+fw.x*R*0.9,c.y,c.z+fw.z*R*0.9); const g=groundAt(p.x,p.z,c.y+1,0.1); addField('nova',g===null?c.clone():V3(p.x,g,p.z),R*1.2*(1+0.2*(s.nova-1)),1.5,f,s.nova); }
-  if(s.saw>0) f.sawT=1.6+0.8*s.saw;
-  if(s.tacreload>0){ f.ammo=s.ammo; f.reloading=false; if(f.isPlayer) SFX.tick(); }
-  if(s.echo>0&&!isEcho){ f.echoT=0.65; f.echoCount=s.echo; }
+  if(s.bombs>0){ const n=6+3*(s.bombs-1); const a0=rand(0,6.28); for(let i=0;i<n;i++){ const a=a0+i/n*Math.PI*2; spawnBomb(f,C0,V3(Math.cos(a),0,Math.sin(a)),R); } }
+  if(s.emp>0){ const m=domeMat(0x46e0d0,0.1); setPal(m,[new T.Color(0x46e0d0),new T.Color(0xa8f7ee),new T.Color(f.team.light)]); const mesh=new T.Mesh(domeGeo,m); mesh.position.copy(c); mesh.renderOrder=7; mesh.scale.setScalar(R); scene.add(mesh); empShards.push({mesh,m,c:c.clone(),r0:R,r1:R*2.3,t:0,dur:0.45,owner:f,n:s.emp,hit:new Set(fighters)}); empBurst(f,c,s.emp); if(!FX_PULSE||(f.abyK|0)%4===1) SFX.zap(); }
+  if(s.heal>0) addField('heal',land?GP.clone():c.clone(),R,4,f,s.heal);
+  if(s.nova>0&&land) addField('nova',GP.clone(),R*1.2*(1+0.2*(s.nova-1)),1.5,f,s.nova);
+  else if(s.nova>0){ const fw=f.forward(); const p=V3(c.x+fw.x*R*0.9,c.y,c.z+fw.z*R*0.9); const g=groundAt(p.x,p.z,c.y+1,0.1); addField('nova',g===null?c.clone():V3(p.x,g,p.z),R*1.2*(1+0.2*(s.nova-1)),1.5,f,s.nova); }
+  if(s.saw>0){ if(land) addField('saw',GP.clone(),R,1.6+0.8*s.saw,f,s.saw); else f.sawT=1.6+0.8*s.saw; }
 }
 let bombMat=null, fuseMat=null; const bombGeo=new T.SphereGeometry(0.24,14,10);
 function spawnBomb(owner,pos,dir,R){ if(!bombMat){ bombMat=toon({color:0x232a42}); fuseMat=basic({color:0xffe14d}); } const m=new T.Mesh(bombGeo,bombMat); m.castShadow=true; outl(m,1.15); const band=new T.Mesh(new T.TorusGeometry(0.245,0.03,6,16),basic({color:owner.color})); band.rotation.x=Math.PI/2; m.add(band); const fuse=new T.Mesh(new T.SphereGeometry(0.07,8,6),fuseMat); fuse.position.y=0.29; m.add(fuse); scene.add(m); bombs.push({owner,pos:pos.clone(),vel:dir.clone().multiplyScalar(R*2.2+2).add(V3(0,5.5,0)),t:0,m,fuse}); }
@@ -2511,7 +2534,7 @@ const empBolts=[]; let empGeo=null, empTex=null;
 function empTiles(){ if(empGeo) return; empGeo=new T.CircleGeometry(1,6); const cv=document.createElement('canvas'); cv.width=cv.height=128; const g=cv.getContext('2d'); const hex=(r)=>{ g.beginPath(); for(let k=0;k<6;k++){ const a=k/6*Math.PI*2; g[k?'lineTo':'moveTo'](64+Math.cos(a)*r,64-Math.sin(a)*r); } g.closePath(); };
   hex(60); const gr=g.createRadialGradient(64,64,4,64,64,60); gr.addColorStop(0,'rgba(170,255,246,0.18)'); gr.addColorStop(1,'rgba(90,240,225,0.5)'); g.fillStyle=gr; g.fill(); g.lineJoin='round'; g.strokeStyle='rgba(120,255,240,0.95)'; g.lineWidth=9; hex(55); g.stroke(); g.strokeStyle='#ffffff'; g.lineWidth=3.5; hex(55); g.stroke(); empTex=new T.CanvasTexture(cv); }
 function empBurst(f,c,n){ empTiles(); const R=f.domeR(); const mat=new T.MeshBasicMaterial({map:empTex,color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide});
-  const cast={hit:new Set(),owner:f,n,mat,reach:20+5*(n-1),d:0,left:0}; const tile=R*0.19;
+  const cast={hit:new Set(),owner:f,n,mat,reach:20+5*(n-1),d:0,left:0,quiet:FX_PULSE}; const tile=R*0.19;
   for(const [el,cnt] of [[0.1,13],[0.45,11],[0.82,8],[1.2,4]]){ const a0=rand(0,6.28); for(let i=0;i<cnt;i++){ const a=a0+(i+(el>0.3&&el<0.6?0.5:0))/cnt*Math.PI*2; const dir=V3(Math.cos(a)*Math.cos(el),Math.sin(el),Math.sin(a)*Math.cos(el));
       const m=new T.Mesh(empGeo,mat); m.position.copy(c).addScaledVector(dir,R); m.quaternion.setFromUnitVectors(V3(0,0,1),dir); m.scale.setScalar(tile); m.renderOrder=8; scene.add(m);
       empBolts.push({m,dir,pos:m.position.clone(),cast,spin:rand(-5,5),tum:V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize(),size:tile}); cast.left++; } }
@@ -2520,7 +2543,7 @@ function updateEmpBolts(dt){ const sp=20; const seen=new Set();
   for(let i=empBolts.length-1;i>=0;i--){ const b=empBolts[i], C=b.cast; if(!seen.has(C)){ seen.add(C); C.d+=sp*dt; const k=C.d/C.reach; C.mat.opacity=k<0.7?1:Math.max(0,1-(k-0.7)/0.3); }
     b.pos.addScaledVector(b.dir,sp*dt); b.m.position.copy(b.pos); b.m.rotateZ(b.spin*dt); if(C.d>4) b.m.rotateOnAxis(b.tum,dt*3);
     if(Math.random()<dt*6) burst(b.pos,0x7ff7ea,1,0.5,0.06,0.3,0);
-    if(C.mat.opacity>0.25) for(const e of (state==='fight'?enemies(C.owner):[])){ if(C.hit.has(e)||e.distTo(b.pos)>=0.7+b.size*0.6) continue; C.hit.add(e); const n=C.n; applySlow(e,0.6,2.2+0.6*n); applyDamage(e,8*n,C.owner,{cause:'dome'}); burst(e.center(),0x46e0d0,16,5,0.1,0.5,0); flashAt(e.center(),0x7ff7ea,2.6,0.2); floatText(e.center().add(V3(0,1.2,0)),'EMP!','status'); SFX.zap(); }
+    if(C.mat.opacity>0.25) for(const e of (state==='fight'?enemies(C.owner):[])){ if(C.hit.has(e)||e.distTo(b.pos)>=0.7+b.size*0.6) continue; C.hit.add(e); const n=C.n; applySlow(e,0.6,2.2+0.6*n); applyDamage(e,8*n,C.owner,{cause:'dome'}); burst(e.center(),0x46e0d0,16,5,0.1,0.5,0); flashAt(e.center(),0x7ff7ea,2.6,0.2); if(!C.quiet) floatText(e.center().add(V3(0,1.2,0)),'EMP!','status'); SFX.zap(); }
     if(C.d>=C.reach){ scene.remove(b.m); empBolts.splice(i,1); if(--C.left<=0) C.mat.dispose(); } } } // they just fade out at the end, no extra shatter
 function clearEmpBolts(){ const ms=new Set(); for(const b of empBolts){ scene.remove(b.m); if(b.cast&&b.cast.mat) ms.add(b.cast.mat); } for(const m of ms) m.dispose(); empBolts.length=0; }
 
@@ -2634,6 +2657,85 @@ function staticZap(src,victim,small){ if(!victim||victim.dead) return; const v=v
 // ---------- poison: a green splash where the shot lands on them ----------
 function poisonSplash(pos,A){ const a=A||1; burst(pos,0x49d86b,Math.round(14*a),5*Math.sqrt(a),0.13,0.75,1.8); burst(pos,0xb6ff9a,6,3,0.08,0.45,1.4); shockRing(pos.clone(),0x49d86b,1.3*a,0.35,0.1); flashAt(pos,0x49d86b,2.2*a,0.16); }
 
+// ================= EMPOWER + ABYSSAL COUNTDOWN =================
+// Two dome cards from ROUNDS.
+//
+// EMPOWER: blocking powers up your next shot. It hits harder, flies faster and glows violet, and wherever it lands your
+// dome abilities go off there instead of around you: EMP, Bombs Away, Shockwave, Frost Slam, Overpower, Implode,
+// Silence, Healing Field, Supernova, even a spinning Saw. With Teleport you blink to where it landed.
+// Online: the shot carries an "empowered" flag. Every screen plays the landing where its copy of the shot lands
+// (or where the hit was confirmed); each shot's landing only ever plays once per screen.
+//
+// ABYSSAL COUNTDOWN: stand still to summon dark powers. Standing still charges it (moving drains it at the same rate);
+// a faint deep-purple dome fades in and a ring at your feet fills up. Full after 7 seconds: your dome spins wildly and
+// blocks nonstop for 5 seconds, setting off every on-block dome ability each time, shredding anyone close like a saw and
+// slowly pulling them in. Aura cards are not affected. With no dome abilities it's just a spinning dome that hurts.
+// Online: your own game decides when it's full and sends a counter; every screen then plays the 5 seconds itself.
+
+// ---------- Empower ----------
+const EMP_DMG=n=>1.6+0.3*(Math.max(1,n)-1), EMP_SPEED=1.6;
+let empGlowMat=null, empRingMat=null;
+function empowerBullet(b,owner){ if(b.emp) return; b.emp=true; b.dmg*=EMP_DMG(owner.stats.empower|0); b.vel.multiplyScalar(EMP_SPEED); b.tint=0xd7b8ff;
+  if(!empGlowMat){ empGlowMat=new T.SpriteMaterial({map:TX.glow,color:col(0xb07aff),blending:T.AdditiveBlending,transparent:true,depthWrite:false}); empRingMat=basic({color:0xffffff}); }
+  const gl=new T.Sprite(empGlowMat); gl.scale.setScalar(b.r*15); b.mesh.add(gl);
+  const ring=new T.Mesh(orbRingGeo,empRingMat); ring.scale.setScalar(b.r*2.2); ring.rotation.set(rand(0,3),rand(0,3),0); b.mesh.add(ring); b.ring2=ring; }
+
+function empowerLand(b,pos,target){ if(!b.emp||b.empDone) return; b.empDone=true; const f=b.owner; if(!f||state!=='fight') return;
+  const key=(b.sid?'s'+b.sid:'v'+(b.vol||0)), seen=f.empFired||(f.empFired=new Set()); if(seen.has(key)) return; seen.add(key); if(seen.size>40) seen.delete(seen.values().next().value);
+  const R=f.domeR()*0.9, c=pos.clone();
+  shockRing(V3(c.x,c.y+0.05,c.z),0xb07aff,R*1.3,0.5,R*0.2); shockRing(c.clone(),0xffffff,R*1.05,0.3,R*0.1,V3().subVectors(camera.position,c).normalize());
+  flashAt(c,0xb07aff,R*2.4,0.25); burst(c,0xd7b8ff,18,R*2.2,0.08,0.45,0); burst(c,0xffffff,8,R*1.4,0.06,0.3,0); SFX.block();
+  domeAbilities(f,c,R,true);
+  if(f.stats.teleport>0&&!f.dead) empowerBlink(f,c); }
+
+// Teleport + Empower: blink to where the shot landed (the nearest spot you fit)
+function empowerBlink(f,c){ let dest=null;
+  for(const r of [0,0.8,1.6,2.4,3.2]){ for(let k=0;k<(r?8:1);k++){ const a=k/8*Math.PI*2, x=c.x+Math.cos(a)*r, z=c.z+Math.sin(a)*r;
+      const g=groundAt(x,z,c.y+1.2,0.25); if(g===null||g<c.y-6) continue;
+      const test={pos:V3(x,g,z),vel:V3(),radius:f.radius,height:f.height}; resolveWalls(test); const g2=groundAt(test.pos.x,test.pos.z,g+0.3,0.2); if(g2===null) continue; test.pos.y=g2; dest=test.pos; break; }
+    if(dest) break; }
+  if(!dest){ if(f.isPlayer) floatText(f.center().add(V3(0,1.2,0)),'NO ROOM TO BLINK','status'); return; }
+  blinkFx(f,f.pos.clone(),dest.clone()); SFX.shatter(); SFX.teleport(); f.pos.copy(dest); f.visY=dest.y; f.onGround=true; f.dashT=0; f.vel.set(0,0,0); f.invulnT=Math.max(f.invulnT,0.3);
+  if(f.isPlayer) floatText(f.center().add(V3(0,1.2,0)),'BLINK!','status'); }
+
+// ---------- Abyssal Countdown ----------
+var FX_PULSE=false; // true while Abyssal Countdown re-fires your dome: same effects, fewer repeated words and shards
+const ABY={ charge:n=>Math.max(4,7-(Math.max(1,n)-1)), dur:n=>5+(Math.max(1,n)-1), gap:0.25, dps:n=>16*Math.max(1,n), pull:2.4 };
+const ABY_PAL=[new T.Color(0x2a0a5a),new T.Color(0x7b2fff),new T.Color(0xb98cff),new T.Color(0x14042c)];
+const abyLocal=f=>f.isPlayer||f.ctl==='ai'; // fighters this screen moves itself (you, and bots on the host)
+const abyCharge01=f=>f.stats.abyss>0?clamp((f.abyC||0)/ABY.charge(f.stats.abyss),0,1):0;
+function abyNoDome(f){ return f.silenceT>0||f.stunT>0||(f===player&&secretNoDome(true)); }
+
+function abyssTick(f,dt){ const s=f.stats; if(!(s.abyss>0)){ f.abyC=0; f.abyT=0; return; }
+  if(f.dead||state!=='fight') return;
+  if(f.abyT>0){ f.abyT-=dt; f.abyP-=dt;
+    if(f.abyP<=0){ f.abyP=ABY.gap; f.abyK=(f.abyK|0)+1;
+      if(!abyNoDome(f)){ const blink=s.teleport>0&&abyLocal(f)&&f.abyK%3===1; FX_PULSE=f.abyK>1; try{ doBlock(f,!blink); } finally{ FX_PULSE=false; } } } // every on-block ability, again and again (Teleport every third, so you can still steer)
+    const c=f.domeC(), R=f.domeR();
+    for(const e of enemies(f)){ if(e.dead) continue; const d=e.center().distanceTo(c);
+      if(d<R+0.6) tickDamage(f,'abyAcc'+e.id,ABY.dps(s.abyss),dt,e,'dome',0x9b5cff);
+      if(d<R*2.6+2&&e.ctl!=='net'){ const v=V3(c.x-e.pos.x,0,c.z-e.pos.z), L=v.length(); if(L>R*0.6){ v.multiplyScalar(ABY.pull*dt/L); e.pos.add(v); } } } // a slow drag toward you
+    if(Math.random()<dt*28){ const a=rand(0,6.28), rr=rand(0.4,1)*R; burst(V3(c.x+Math.cos(a)*rr,c.y+rand(0.1,R*0.8),c.z+Math.sin(a)*rr),Math.random()<0.5?0x7b2fff:0x1c0638,1,1.2,0.1,0.6,-0.4); }
+    if(f.abyT<=0){ f.abyT=0; abyssEnd(f); }
+    return; }
+  if(abyLocal(f)){ const C=ABY.charge(s.abyss), sp=Math.hypot(f.vel.x,f.vel.z)+Math.abs(f.vel.y)*0.4;
+    f.abyC=clamp((f.abyC||0)+(sp<0.9?dt:-dt),0,C);
+    if(f.abyC>=C&&!abyNoDome(f)){ f.abyN=(f.abyN|0)+1; abyssStart(f); } }
+  else f.abyC=(f.abyCr||0)*ABY.charge(s.abyss); } // someone else's: drawn from what their game sends
+
+function abyssStart(f){ const s=f.stats; f.abyT=ABY.dur(s.abyss); f.abyP=0; f.abyK=0; f.abyC=0; f.abyCr=0;
+  const c=f.domeC(), R=f.domeR();
+  flashAt(V3(c.x,c.y+R*0.5,c.z),0x7b2fff,R*4,0.5); shockRing(V3(c.x,c.y+0.06,c.z),0x9b5cff,R*2.4,0.7,R*0.4); shockRing(V3(c.x,c.y+0.08,c.z),0x2a0a5a,R*3.2,0.9,R*0.6);
+  burst(f.center(),0x7b2fff,40,R*3,0.12,0.8,0.3); burst(f.center(),0x14042c,24,R*2,0.16,1.0,0); floatText(f.center().add(V3(0,1.6,0)),'DARK POWER!','status'); SFX.blackhole();
+  if(player&&!player.dead&&player.pos.distanceTo(f.pos)<R*3) shakeT=Math.max(shakeT,0.3); }
+function abyssEnd(f){ const c=f.domeC(), R=f.domeR(); shatterDome(c,R,0x7b2fff,30,5); SFX.shatter(); f.abyC=0; }
+
+// bots with the card hold still to charge it when nobody is right on top of them
+function abyHold(f){ const s=f.stats; let near=1e9; for(const e of enemies(f)) if(!e.dead) near=Math.min(near,e.pos.distanceTo(f.pos));
+  if(!(s.abyss>0)||f.abyT>0||f.hp<f.maxHp()*0.35||near<5.5){ f.abyHolding=false; return false; }
+  if(!f.abyHolding&&Math.random()<0.005) f.abyHolding=true; // now and then they plant their feet and charge it
+  return !!f.abyHolding; }
+
 // ================= WORLD + FIGHTERS =================
 const BASE_POS={player:V3(), bot:V3()};
 function applyMap(id){ setMap(id); bakeLoad(id); bakeUse(id); detailApply(curMap.group); bakeHook(scene); lookMap(id); const sx=curMap.spawnX*curMap.scale; BASE_POS.player.set(-sx,1,0); BASE_POS.bot.set(sx,1,0); }
@@ -2671,7 +2773,7 @@ let camHold=false, botHold=false, botPuppet=false, killMarkT=0, shakeT=0, hitMar
 const botLevel=()=> mode==='sandbox' ? (DIFF[sandbox.bot]||DIFF.easy) : matchKind==='battle' ? DIFF.normal : (DIFF[settings.diff]||DIFF.easy);
 
 // ================= DOM =================
-const UI={}; ['btOver','btNext','btOverTitle','btRows','roundClock','draftClock','loading','hud','pipsYou','pipsBot','roundPill','roundSub','hpBot','hpBotT','cardsBot','youFace','botFace','hpYou','hpYouGhost','hpYouT','statusYou','ammo','cardsYou','blockCd','dashCd','crosshair','reloadRing','hitmark','vignette','hurt','toasts','botTag','botTagFill','banner','bannerSplat','bannerText','countdown','cdSplat','cdText','start','startBtn','sandboxBtn','pause','resumeBtn','quitBtn','pauseStats','pauseCards','draft','draftTitle','draftSub','cards','coach','statbar','steer','tips','dmgdir','botPanel','matchover','moTitle','moSub','moStats','moCards','againBtn','menuBtn','logoSplat','howBtn','how','fsBtn','sandbox','sbxCards','sbxGo','sbxClear','sbxQuit','sbxBuild','ffaBoard','tagLayer','specMsg'].forEach(k=>UI[k]=$(k));
+const UI={}; ['abyCd','btOver','btNext','btOverTitle','btRows','roundClock','draftClock','loading','hud','pipsYou','pipsBot','roundPill','roundSub','hpBot','hpBotT','cardsBot','youFace','botFace','hpYou','hpYouGhost','hpYouT','statusYou','ammo','cardsYou','blockCd','dashCd','crosshair','reloadRing','hitmark','vignette','hurt','toasts','botTag','botTagFill','banner','bannerSplat','bannerText','countdown','cdSplat','cdText','start','startBtn','sandboxBtn','pause','resumeBtn','quitBtn','pauseStats','pauseCards','draft','draftTitle','draftSub','cards','coach','statbar','steer','tips','dmgdir','botPanel','matchover','moTitle','moSub','moStats','moCards','againBtn','menuBtn','logoSplat','howBtn','how','fsBtn','sandbox','sbxCards','sbxGo','sbxClear','sbxQuit','sbxBuild','ffaBoard','tagLayer','specMsg'].forEach(k=>UI[k]=$(k));
 function domBurst(seed,color,o={}){ const rng=RNG(seed), N=o.n||13, sx=o.sx||1; let d=''; for(let i=0;i<N*2;i++){ const a=i/(N*2)*Math.PI*2-0.3; const rr=(i%2? 92+rng()*10 : 124+rng()*22); d+=(i?'L':'M')+(Math.cos(a)*rr*sx).toFixed(1)+' '+(Math.sin(a)*rr).toFixed(1)+' '; }
   const w=160*sx; return `<svg viewBox="${-w} -160 ${2*w} 320" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path d="${d}Z" fill="${color}" stroke="#0b1026" stroke-width="8" stroke-linejoin="round"/></svg>`; }
 UI.logoSplat.innerHTML=domBurst(4,'#2460e6',{sx:1.9,n:17});
@@ -2836,7 +2938,7 @@ function coachPick(opts,playerLost){
   const s=player.stats, bs=bot.stats, ri=roundInfo; const acc=ri.shots>=3? ri.hits/ri.shots : null; const domeCount=player.cards.filter(c=>CARDS[c].type==='dome').length;
   const G={ dmg:['combine','windup','carefulplanning','glasscannon','poison','parasite','explosive','grow','timeddetonation'], easy:['bigbullets','buckshot','barrage','spray','explosive','toxiccloud','timeddetonation','quickshot','fastball','steadyshot','remote'],
     hp:['tank','huge','defender','decay','phoenix','leech','brawler','healingfield','steadyshot'], reload:['quickreload','scavenger','tacticalreload'], onhit:['scavenger','leech','tasteofblood','refresh','brawler','dazzle','coldbullets','thruster','poison'],
-    domeUp:['bigdome','defender','echo','refresh','tacticalreload'], domeFx:['frostslam','shockwave','bombsaway','emp','overpower','implode','saw','silence','supernova','healingfield','teleport'], pullIn:['bigdome','chase','implode','tank','frostslam','supernova'],
+    domeUp:['bigdome','defender','echo','refresh','tacticalreload','empower','abyssalcountdown'], domeFx:['frostslam','shockwave','bombsaway','emp','overpower','implode','saw','silence','supernova','healingfield','teleport'], pullIn:['bigdome','chase','implode','tank','frostslam','supernova'],
     range:['fastball','quickshot','grow','windup','remote','steadyshot'], dot:['poison','parasite','toxiccloud','overpower','lifestealer','staticfield'], flood:['spray','burst','barrage','toxiccloud','timeddetonation','bombsaway','staticfield','silence','explosive'], recover:['highjump','teleport','tank','huge'] };
   const rules=[];
   if(playerLost&&ri.cause==='fall') rules.push([G.recover,3.2,'You went off the edge last round. This helps you stay on the map.']);
@@ -2865,7 +2967,7 @@ function statRows(s){ return [['HP',s.hp,String(s.hp),1],['DMG',s.dmg,String(Mat
 function renderStatbar(previewId){ const cur=statRows(player.stats); const nxt=previewId? statRows(computeStats(player.cards.concat([previewId]))) : null;
   UI.statbar.innerHTML='<span class="sb-t">YOUR BUILD</span>'+cur.map((r,i)=>{ let v=r[2], cls=''; if(nxt&&Math.abs(nxt[i][1]-r[1])>1e-6){ const better=(nxt[i][1]-r[1])*r[3]>0; cls=better?'up':'down'; v=`<s>${r[2]}</s> ${nxt[i][2]}`; } return `<span class="sb ${cls}"><i>${r[0]}</i><b>${v}</b></span>`; }).join(''); }
 function cardHTML(id,i,owned,coach){ const c=CARDS[id];
-  return `${coach?'<div class="coachtag">★ COACH PICK</div>':''}<div class="card-in"><div class="face back"><div class="backlogo">DOMES</div></div><div class="face front"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i><div class="ctitle">${c.name}</div><div class="cmeta"><span class="ctype">${typeIcon(c.type)}${TYPE_LABEL[c.type]}</span></div><div class="art">${ART.svg(id)}<div class="glare"></div></div><div class="cdesc">${c.tag}</div><div class="lines">${c.lines.map(l=>`<div><b class="${l[2]?'good':'bad'}">${l[0]}</b> ${l[1]}</div>`).join('')}</div><div class="cfoot"><span class="ckey">${i+1}</span>${owned?`<span class="owned">STACK ×${owned+1}</span>`:'<span class="new">NEW</span>'}</div></div></div>`; }
+  return `${coach?'<div class="coachtag">★ COACH PICK</div>':''}<div class="card-in"><div class="face back"><div class="backlogo">DOMES</div></div><div class="face front"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i><div class="ctitle${c.name.length>16?" long":""}">${c.name}</div><div class="cmeta"><span class="ctype">${typeIcon(c.type)}${TYPE_LABEL[c.type]}</span></div><div class="art">${ART.svg(id)}<div class="glare"></div></div><div class="cdesc">${c.tag}</div><div class="lines">${c.lines.map(l=>`<div><b class="${l[2]?'good':'bad'}">${l[0]}</b> ${l[1]}</div>`).join('')}</div><div class="cfoot"><span class="ckey">${i+1}</span>${owned?`<span class="owned">STACK ×${owned+1}</span>`:'<span class="new">NEW</span>'}</div></div></div>`; }
 function startDraft(){
   UI.draft.classList.remove('secDraft'); state='draft'; clearProjectiles(); for(const f of fighters) f.resetRound(); placeAtBases(); roundNum++; exitLock(); show(UI.hud,false); UI.banner.className='banner';
   const ffa=matchKind!=='1v1'; // FFA and 2v2: everyone picks every round
@@ -2911,6 +3013,7 @@ function updateHUD(){
   const rp=player.reloading? (1-player.reloadT/player.stats.reload) : 0; UI.reloadRing.style.setProperty('--p',(rp*100).toFixed(1)+'%'); UI.reloadRing.style.opacity=player.reloading?'1':'0';
   if(matchKind==='battle'&&btHook) btHook.hud(); else if(mode!=='sandbox'){ UI.roundPill.textContent='ROUND '+roundNum; const left=Math.max(0,ROUND_LIMIT-roundInfo.t), m=Math.floor(Math.ceil(left)/60), sec=Math.ceil(left)%60; UI.roundClock.textContent=m+':'+String(sec).padStart(2,'0'); UI.roundClock.classList.toggle('warn',left<=30); UI.roundClock.style.display=''; } else UI.roundClock.style.display='none';
   const bk=player.blockCdT>0? (1-player.blockCdT/player.stats.blockCd):1; UI.blockCd.style.setProperty('--p',(bk*100).toFixed(1)+'%'); UI.blockCd.classList.toggle('ready',bk>=1&&player.silenceT<=0); UI.blockCd.classList.toggle('off',player.silenceT>0);
+  if(UI.abyCd){ const on=player.stats.abyss>0; if(UI.abyCd._on!==on){ UI.abyCd._on=on; UI.abyCd.style.display=on?'':'none'; } if(on){ const act=player.abyT>0, k=act?player.abyT/ABY.dur(player.stats.abyss):abyCharge01(player); UI.abyCd.style.setProperty('--p',(k*100).toFixed(1)+'%'); UI.abyCd.classList.toggle('ready',act); } }
   const cdTxt=player.blockCdT>0.05? player.blockCdT.toFixed(1) : ''; if(UI.blockCd._t!==cdTxt){ UI.blockCd._t=cdTxt; UI.blockCd.dataset.t=cdTxt; }
   const dk=player.dashCdT>0? (1-player.dashCdT/CFG.dashCd):1; UI.dashCd.style.setProperty('--p',(dk*100).toFixed(1)+'%'); UI.dashCd.classList.toggle('ready',dk>=1);
   const st=[]; if(player.slowT>0||player.auraSlow>0) st.push('<i class="s-slow">SLOWED</i>'); if(player.stunT>0) st.push('<i class="s-stun">STUNNED</i>'); if(player.poisons.length) st.push('<i class="s-psn">POISONED</i>'); if(player.silenceT>0) st.push('<i class="s-sil">SILENCED</i>'); if(player.brawlT>0) st.push('<i class="s-buff">BRAWLER</i>'); if(player.tasteT>0||player.chasing) st.push('<i class="s-buff">SPEED</i>'); if(player.invulnT>0) st.push('<i class="s-stun">SAFE</i>');
@@ -3104,8 +3207,9 @@ function updateFighterTimers(f,dt){
   else if(f.ammo<s.ammo){ f.sinceShot=(f.sinceShot||0)+dt; if(f.sinceShot>=s.reload){ f.ammo=s.ammo; f.sinceShot=0; if(f.isPlayer) SFX.tick(); } } else f.sinceShot=0;
   if(f.dazzleImm>0) f.dazzleImm-=dt;
   if(f.blockActive){ f.blockT-=dt; if(f.blockT<=0){ f.blockActive=false; if(f.sawT<=0&&!(s.emp>0)){ shatterDome(f.domeC(),f.domeR(),f.team.light,26,4.5); SFX.shatter(); } } }
-  if(f.blockActive&&!(s.saw>0)&&!f.dead){ const c=f.domeC(), R=f.domeR(); for(const e of enemies(f)){ if(e.ctl==='net'||e.pos.y>c.y+R*0.9) continue; const d=V3(e.pos.x-c.x,0,e.pos.z-c.z); const L=d.length(), lim=R+e.radius*0.9; if(L>=lim) continue; if(L<0.05) d.set(Math.cos(f.yaw),0,-Math.sin(f.yaw)); else d.multiplyScalar(1/L); const k=Math.min(1,dt*18); e.pos.x+=d.x*(lim-L)*k; e.pos.z+=d.z*(lim-L)*k; const vn=e.vel.x*d.x+e.vel.z*d.z; if(vn<0){ e.vel.x-=d.x*vn; e.vel.z-=d.z*vn; } } }
+  if(f.blockActive&&!(s.saw>0)&&!(f.abyT>0)&&!f.dead){ const c=f.domeC(), R=f.domeR(); for(const e of enemies(f)){ if(e.ctl==='net'||e.pos.y>c.y+R*0.9) continue; const d=V3(e.pos.x-c.x,0,e.pos.z-c.z); const L=d.length(), lim=R+e.radius*0.9; if(L>=lim) continue; if(L<0.05) d.set(Math.cos(f.yaw),0,-Math.sin(f.yaw)); else d.multiplyScalar(1/L); const k=Math.min(1,dt*18); e.pos.x+=d.x*(lim-L)*k; e.pos.z+=d.z*(lim-L)*k; const vn=e.vel.x*d.x+e.vel.z*d.z; if(vn<0){ e.vel.x-=d.x*vn; e.vel.z-=d.z*vn; } } }
   if(f.sawT>0){ f.sawT-=dt; for(const e of enemies(f)) if(e.center().distanceTo(f.domeC())<f.domeR()+0.5){ tickDamage(f,'sawAcc'+e.id,24*s.saw,dt,e,'dome',0xff5252); } if(f.sawT<=0&&!f.blockActive){ shatterDome(f.domeC(),f.domeR(),0xff6b6b,22,5); SFX.shatter(); } }
+  abyssTick(f,dt); // Abyssal Countdown (p5c_power)
   if(f.echoT>0){ f.echoT-=dt; if(f.echoT<=0&&!f.dead&&state==='fight'&&f.silenceT<=0){ doBlock(f,true); f.echoCount--; if(f.echoCount>0) f.echoT=0.65; } }
   if(f.burstQueue>0){ f.burstT-=dt; if(f.burstT<=0){ if(!f.dead&&state==='fight') firePellets(f); f.burstQueue--; f.burstT=0.07; } }
   if(f.dazzleN>0){ f.dazzleT-=dt; if(f.dazzleT<=0){ f.dazzleN--; f.dazzleT=0.6; f.stunT=Math.max(f.stunT,0.16); applySlow(f,0.3,0.5); if(f.dazzleN<=0) f.dazzleImm=1.2; burst(f.center().add(V3(0,0.9,0)),0xffe45c,6,3,0.09,0.4,0); } }
@@ -3134,7 +3238,7 @@ function updateBullets(dt){
       let refl=false;
       for(const e of fighters){ if(e.side===b.owner.side||e.dead||e.active===false) continue;
         if(e.blockActive&&b.pos.distanceTo(e.domeC())<e.domeR()+br&&b.pos.y>e.pos.y-0.3){ for(let k=0;k<5;k++) spawnShard(b.pos.clone(),V3(rand(-1,1),rand(0,1),rand(-1,1)).multiplyScalar(4),e.team.light,0.2,0.35,0.6); reflectBullet(b,e); refl=true; break; }
-        if(e.distTo(b.pos)<e.hitR+br){ if(netRemoteBullet(b)){ if(!b.passed) b.passed=new Set(); if(!b.passed.has(e)){ b.passed.add(e); burst(b.pos,b.tint,3,2,0.06,0.2,0); } continue; } if(NET.on&&e.ctl!=='local') e.lastLocalHit=performance.now(); netRecordHit(b,e); hitFighter(b,e); removeBullet(i); done=true; break; } }
+        if(e.distTo(b.pos)<e.hitR+br){ if(netRemoteBullet(b)){ if(!b.passed) b.passed=new Set(); if(!b.passed.has(e)){ b.passed.add(e); burst(b.pos,b.tint,3,2,0.06,0.2,0); if(b.emp) empowerLand(b,b.pos.clone(),e); } continue; } if(NET.on&&e.ctl!=='local') e.lastLocalHit=performance.now(); netRecordHit(b,e); hitFighter(b,e); removeBullet(i); done=true; break; } }
       if(done||refl) break;
       if(b.bounced&&b.age>0.25&&!b.owner.dead&&b.owner.distTo(b.pos)<b.owner.hitR+br&&!netRemoteBullet(b)){ netRecordHit(b,b.owner); hitFighter(b,b.owner); removeBullet(i); done=true; break; }
       const hit=pointVsWorld(b.pos,Math.min(br,0.32))||(curMap.hitSphere?curMap.hitSphere(b.pos,Math.min(br,0.32)):null);
@@ -3222,7 +3326,7 @@ function update(dt){
     if(f.ctl==='net'){ if(!f.dead) updateFighterTimers(f,dt); netApplyRemote(f,dt); continue; }
     if(f.dead) continue; updateFighterTimers(f,dt); if(botHold) continue; if(botPuppet){ moveFighter(f,dt,V3(),false); continue; } // scripted (trailer) bots: physics only
     const ai=!sbx||(sandbox.bot!=='dummy'&&sandbox.bot!=='none');
-    if(ai&&enemies(f).length){ const bt=botThink(f,dt); moveFighter(f,dt,bt.wish,bt.jump); } else { if(!player.dead&&f===bot){ const fd=V3().subVectors(player.pos,bot.pos); bot.yaw=Math.atan2(-fd.x,-fd.z); } moveFighter(f,dt,V3(),false); } }
+    if(ai&&enemies(f).length){ const bt=botThink(f,dt); if(abyHold(f)){ bt.wish=V3(); bt.jump=false; } moveFighter(f,dt,bt.wish,bt.jump); } else { if(!player.dead&&f===bot){ const fd=V3().subVectors(player.pos,bot.pos); bot.yaw=Math.atan2(-fd.x,-fd.z); } moveFighter(f,dt,V3(),false); } }
   separateFighters();
   updateBullets(dt); if(steering&&!remoteCtl.b) steerLatch=true;
   updateBombs(dt); updateFields(dt,t); fxUpdate(dt);
@@ -3710,21 +3814,23 @@ function netApplyHits(peer,list,hm){ if(isNum(hm)&&hm!==netMatchId()){ NET.dbg.o
     const pos=V3(h[5],h[6],h[7]); if(guardHit(peer,owner,tgt,h,pos)){ netRej(peer,h,3); continue; }
     if(tgt.blockActive&&performance.now()-(tgt.domeAt||0)>DOME_GRACE){ /*DEBUG-START*/netTap('blocked',h);/*DEBUG-END*/ netRej(peer,h,1); let bi=bullets.findIndex(b=>b.owner===owner&&b.sid===h[2]&&b.pi===h[3]); if(bi>=0) removeBullet(bi); burst(pos,0xffffff,5,3,0.08,0.3,0); continue; } // their dome was up on the referee's screen: blocked
     let i=bullets.findIndex(b=>b.sid===h[2]&&b.pi===h[3]&&(b.owner===owner||b.ownerSlot0===h[1]));
-    let b; if(i>=0) b=bullets[i]; else { b=spawnBullet(owner,pos,V3().subVectors(tgt.center(),pos).normalize().lengthSq()?V3().subVectors(tgt.center(),pos).normalize():V3(0,0,1),{}); i=bullets.indexOf(b); }
+    let b; if(i>=0) b=bullets[i]; else { b=spawnBullet(owner,pos,V3().subVectors(tgt.center(),pos).normalize().lengthSq()?V3().subVectors(tgt.center(),pos).normalize():V3(0,0,1),{}); b.sid=h[2]; b.pi=h[3]; if(owner.empSids&&owner.empSids.has(h[2])&&!h[8]) empowerBullet(b,owner); i=bullets.indexOf(b); }
     b.pos.copy(pos); b.mesh.position.copy(pos); /*DEBUG-START*/const hp0=tgt.hp, iv=tgt.invulnT;/*DEBUG-END*/ NET.dbg.got++; hitFighter(b,tgt); /*DEBUG-START*/netTap(tgt.hp<hp0||tgt.dead?'applied':'nodmg',h,{iv,st:state});/*DEBUG-END*/ if(i>=0&&bullets[i]===b) removeBullet(i); }
   NET.hitSeen[peer]=mx; }
 // ---------- outgoing ----------
-function netRecordShot(o,d,f){ if(!NET.on) return; const sh=[R2(o.x),R2(o.y),R2(o.z),R3(d.x),R3(d.y),R3(d.z)]; if(!f||f===player){ NET.shots.push([++NET.shotId,...sh]); player.lastSid=NET.shotId; if(NET.shots.length>8) NET.shots.shift(); } else { f.nShots=f.nShots||[]; f.nShotId=(f.nShotId||0)+1; f.nShots.push([f.nShotId,...sh]); f.lastSid=f.nShotId; if(f.nShots.length>8) f.nShots.shift(); } }
+// a shot's last value says whether it's Empowered (older versions just ignore it)
+function netRecordShot(o,d,f,emp){ if(!NET.on) return; const sh=[R2(o.x),R2(o.y),R2(o.z),R3(d.x),R3(d.y),R3(d.z),emp?1:0]; if(!f||f===player){ NET.shots.push([++NET.shotId,...sh]); player.lastSid=NET.shotId; if(NET.shots.length>8) NET.shots.shift(); } else { f.nShots=f.nShots||[]; f.nShotId=(f.nShotId||0)+1; f.nShots.push([f.nShotId,...sh]); f.lastSid=f.nShotId; if(f.nShots.length>8) f.nShots.shift(); } }
 function netRecordBlock(f){ if(!NET.on) return; if(!f||f===player) NET.blockN++; else f.nBlock=(f.nBlock||0)+1; }
+const abyOut=f=>f.stats.abyss>0?[Math.round(abyCharge01(f)*20),f.abyN|0]:undefined; // Abyssal Countdown: charge (0-20) and how many times it went off
 const fstate=f=>[R2(f.pos.x),R2(f.pos.y),R2(f.pos.z),R2(f.vel.x),R2(f.vel.y),R2(f.vel.z),R3(f.yaw),R3(f.pitch),(f.dashT>0?1:0)|(f.onGround?2:0)];
 function netSend(){ const r=NET.room; if(!r||!NET.on) return; if(NET.kind==='battle'){ if(btHook) btHook.send(); return; } const p=player;
-  const o={ v:2, vr:GAME_VER, r:NET.role, nm:myName(), ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ht:NET.hits, hm:netMatchId(), ts:Math.round(performance.now()), sx:secretMine(), pk:NET.pk|0 };
+  const o={ v:2, vr:GAME_VER, r:NET.role, nm:myName(), ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ht:NET.hits, hm:netMatchId(), ts:Math.round(performance.now()), sx:secretMine(), pk:NET.pk|0, ab:abyOut(p) };
   if(NET.role==='guest') o.want=NET.code;
   if(NET.role==='host'){ o.k=NET.kind; o.map=NET.kind==='ffa'?'ffa':curMapId; o.lob={seats:NET.seats.map(st=>[st.b?null:st.p,st.n,st.b?1:0]),st:NET.started?1:0};
     if(NET.started){ const S=fighters.slice().sort((a,b)=>a.slot-b.slot), n=Math.max(...S.map(f=>f.slot))+1, by=k=>S.find(f=>f.slot===k);
       const col=fn=>Array.from({length:n},(_,k)=>{ const f=by(k); return f?fn(f):0; });
       o.h={ m:NET.mid, ph:state, rn:roundNum, sc:col(f=>f.score), hp:col(f=>Math.max(0,Math.round(f.hp))), dd:col(f=>f.dead?1:0), w:lastWinner?lastWinner.slot:-1, t:Math.round(roundInfo.t*10)/10, mo:matchOverPending?1:0, sx:secretState(), ak:netAck(NET.seats.map(st=>st.b?null:st.p)), rj:NET.hitRej, px:col(f=>f.phoenixUsed|0) };
-      o.bots=fighters.filter(f=>f.ctl==='ai').map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts:o.ts})); } }
+      o.bots=fighters.filter(f=>f.ctl==='ai').map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts:o.ts,ab:abyOut(f)})); } }
   r.presence(o).catch(()=>{}); }
 // ---------- incoming ----------
 const isNum=v=>typeof v==='number'&&isFinite(v);
@@ -3738,7 +3844,7 @@ function netRx(peer,pr){
 // A new round puts everyone back on their stands. Forget where other players were before, and for a moment ignore any
 // update that still has them far from their own stand: their game hasn't reset yet, and showing it made them flash
 // up in the wrong place (sometimes right on your stand) for a split second.
-function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.gShot=null; f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
+function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.gShot=null; f.gRoundAt=performance.now(); f.gAbyEnd=0; f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
 function netRxFighter(f,d){
   if(Array.isArray(d.ds)){ f.skin=clamp((d.ds[0]|0),0,DOME_SKINS.length-1); f.skinCol=(typeof d.ds[1]==='string'&&/^#[0-9a-f]{6}$/i.test(d.ds[1]))?d.ds[1]:''; }
   const H=f.netHold; if(H&&Array.isArray(d.f)&&d.f.length>=9){ if(performance.now()<H.until&&Math.hypot(d.f[0]-H.x,d.f[2]-H.z)>6) d={...d,f:null}; else f.netHold=null; }
@@ -3746,9 +3852,10 @@ function netRxFighter(f,d){
     f.rs={pos:V3(a[0],a[1],a[2]),vel:V3(a[3],a[4],a[5]),yaw:a[6],pitch:a[7],fl:a[8],at:now};
     f.snaps=f.snaps||[]; const L=f.snaps[f.snaps.length-1]; if(!L||ts>L.ts){ f.snaps.push({ts,pos:f.rs.pos,vel:f.rs.vel,yaw:a[6],pitch:a[7],fl:a[8]}); if(f.snaps.length>12) f.snaps.shift(); } f.clkKey=key; }
   if(Array.isArray(d.c)){ const ids=guardCards(f,d.c.filter(id=>typeof id==='string'&&CARDS[id]).slice(0,80)); const key=ids.join(','); if(key!==f.nrCards){ f.nrCards=key; const hp=f.hp; f.setCards(ids); if(state==='fight'||state==='roundover') f.hp=hp; updateCardStrips(); } }
-  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot&&guardShot(f,s)) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); }
-  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead&&guardDome(f)) doBlock(f,false); f.nrBlock=d.bk; } }
-function netRemoteFire(f,s){ if(state!=='fight'||f.dead) return; f.botAim=V3(s[4],s[5],s[6]).normalize(); NET.fireOrigin=V3(s[1],s[2],s[3]); NET.curSid=s[0]; try{ firePellets(f); } finally { NET.fireOrigin=null; NET.curSid=0; } f.burstQueue=0; }
+  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead&&guardDome(f)) doBlock(f,false); f.nrBlock=d.bk; }
+  if(Array.isArray(d.ab)&&d.ab.length>=2&&isNum(d.ab[0])&&isNum(d.ab[1])){ f.abyCr=clamp(d.ab[0]/20,0,1); const n=d.ab[1]|0; if(f.nrAby>=0&&n>f.nrAby&&state==='fight'&&!f.dead&&f.stats.abyss>0&&!(f.abyT>0)&&guardAbyss(f)) abyssStart(f); f.nrAby=n; } // Abyssal Countdown went off
+  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot&&guardShot(f,s)) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); } }
+function netRemoteFire(f,s){ if(state!=='fight'||f.dead) return; f.botAim=V3(s[4],s[5],s[6]).normalize(); NET.fireOrigin=V3(s[1],s[2],s[3]); NET.curSid=s[0]; NET.curEmp=s[7]===1; try{ firePellets(f); } finally { NET.fireOrigin=null; NET.curSid=0; NET.curEmp=false; } f.burstQueue=0; }
 function netGuestFollow(h){
   const ph=h.ph, rn=h.rn|0;
   if(isNum(h.m)&&h.m!==NET.rMid&&(ph==='countdown'||ph==='fight')&&rn===1){ NET.rMid=h.m; netStartLocal(); return; }
@@ -3903,7 +4010,7 @@ function btSpawn(f,start){ if(f===player){ BT.spawnT=gameT; BT.pushT=-99; } cons
   f.invulnT=BT_SHIELD; f.life=(f.life|0)+1; f.respawnT=0; aiReset(f); f.setMood('normal',0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); }
 // someone else's fighter came back (their own screen spawned them)
-function btRevive(f,life){ f.gShot=null; f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
+function btRevive(f,life){ f.gShot=null; f.gRoundAt=performance.now(); f.gAbyEnd=0; f.resetRound(); f.life=life; f.invulnT=BT_SHIELD; f.snaps=[]; if(f.rs) f.pos.copy(f.rs.pos); f.vel.set(0,0,0);
   burst(f.center(),f.team.light,16,6,0.12,0.6,0); shockRing(V3(f.pos.x,f.pos.y+0.06,f.pos.z),f.team.light,2.4,0.45); ffaBoardKey=''; }
 function btPlaceAll(){ for(const f of fighters) if(btOwns(f)&&!f.dead) btSpawn(f,true); }
 
@@ -4129,8 +4236,8 @@ function btLeft(k){ const s=BT.seats[k]; if(!s) return; toast(`<b>${esc(s.n)}</b
 
 // ---------- what we send ----------
 function btSend(){ const r=NET.room; if(!r) return; const p=player, ts=Math.round(performance.now());
-  const now=performance.now(), o={ v:3, vr:GAME_VER, cl:BT_MINE.filter(c=>now-c[1]<3500).map(c=>[c[0],Math.round(now-c[1])]), r:NET.role, nm:btMyName, ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ht:NET.hits, hm:BT.mid, ts, lf:p.life|0, dd:p.dead?1:0, sx:secretMine() };
-  if(btHost()&&BT.on){ o.B=btState(); o.bots=fighters.filter(f=>f.ctl==='ai'&&f.active!==false).map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts,lf:f.life|0})); }
+  const now=performance.now(), o={ v:3, vr:GAME_VER, cl:BT_MINE.filter(c=>now-c[1]<3500).map(c=>[c[0],Math.round(now-c[1])]), r:NET.role, nm:btMyName, ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ab:abyOut(p), ht:NET.hits, hm:BT.mid, ts, lf:p.life|0, dd:p.dead?1:0, sx:secretMine() };
+  if(btHost()&&BT.on){ o.B=btState(); o.bots=fighters.filter(f=>f.ctl==='ai'&&f.active!==false).map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts,lf:f.life|0,ab:abyOut(f)})); }
   else { o.B=null; o.bots=null; }
   r.presence(o).catch(()=>{}); }
 function btState(){ const A=fn=>BT.seats.map((s,k)=>s?fn(btF(k)):0);
@@ -4598,6 +4705,7 @@ function guardShot(f,s){ if(!refOn()) return true; const now=performance.now();
   G.n=Math.min(cap,G.n+(now-G.t)/1000*rate); G.t=now;
   if(G.n<1){ guardFlag(f,'shots'); return false; }
   G.n-=1; const ok=f.gSid||(f.gSid=new Map()); ok.set(s[0],now); f.gLastShot=now;
+  if(s[7]===1){ if(f.gEmp&&f.stats.empower>0) f.gEmp=false; else { s[7]=0; guardFlag(f,'empower'); } } // Empower needs a dome first
   if(ok.size>160) for(const [k,t] of ok){ if(now-t>8000) ok.delete(k); else break; }
   return true; }
 
@@ -4615,9 +4723,14 @@ function guardHit(peer,owner,tgt,h,pos){ if(!refOn()) return 0; const now=perfor
   seen.set(key,now); if(seen.size>300) for(const [k,t] of seen){ if(now-t>10000) seen.delete(k); else break; }
   return 0; }
 
+// ---- Abyssal Countdown: only once it could really have charged (standing still for most of the charge time) ----
+function guardAbyss(f){ if(!refOn()) return true; const now=performance.now(), s=f.stats;
+  if(guardHolder(f)){ guardFlag(f,'abyss'); return false; }
+  const since=now-Math.max(f.gAbyEnd||0,f.gRoundAt||0); if(since<ABY.charge(s.abyss)*0.75*1000){ guardFlag(f,'abyss'); return false; }
+  f.gAbyEnd=now+ABY.dur(s.abyss)*1000; return true; }
 // ---- the secret: you have to have fired a shot just now to have hit it ----
 function guardSecret(f){ if(!refOn()) return true; if(!f||f===player) return true; if(performance.now()-(f.gLastShot||-1e9)>4000){ guardFlag(f,'secret'); return false; } return true; }
-function guardReset(f){ f.gShot=null; f.gSid=null; f.gHit=null; f.gDeadAt=0; f.gLastShot=0; }
+function guardReset(f){ f.gShot=null; f.gSid=null; f.gHit=null; f.gDeadAt=0; f.gLastShot=0; f.gEmp=false; f.gAbyEnd=0; f.gRoundAt=performance.now(); }
 /*DEBUG-START*/window.__guard={GUARD,refOn,guardCards,guardDome,guardShot,guardHit};/*DEBUG-END*/
 
 }

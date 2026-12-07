@@ -156,21 +156,23 @@ function netApplyHits(peer,list,hm){ if(isNum(hm)&&hm!==netMatchId()){ NET.dbg.o
     const pos=V3(h[5],h[6],h[7]); if(guardHit(peer,owner,tgt,h,pos)){ netRej(peer,h,3); continue; }
     if(tgt.blockActive&&performance.now()-(tgt.domeAt||0)>DOME_GRACE){ /*DEBUG-START*/netTap('blocked',h);/*DEBUG-END*/ netRej(peer,h,1); let bi=bullets.findIndex(b=>b.owner===owner&&b.sid===h[2]&&b.pi===h[3]); if(bi>=0) removeBullet(bi); burst(pos,0xffffff,5,3,0.08,0.3,0); continue; } // their dome was up on the referee's screen: blocked
     let i=bullets.findIndex(b=>b.sid===h[2]&&b.pi===h[3]&&(b.owner===owner||b.ownerSlot0===h[1]));
-    let b; if(i>=0) b=bullets[i]; else { b=spawnBullet(owner,pos,V3().subVectors(tgt.center(),pos).normalize().lengthSq()?V3().subVectors(tgt.center(),pos).normalize():V3(0,0,1),{}); i=bullets.indexOf(b); }
+    let b; if(i>=0) b=bullets[i]; else { b=spawnBullet(owner,pos,V3().subVectors(tgt.center(),pos).normalize().lengthSq()?V3().subVectors(tgt.center(),pos).normalize():V3(0,0,1),{}); b.sid=h[2]; b.pi=h[3]; if(owner.empSids&&owner.empSids.has(h[2])&&!h[8]) empowerBullet(b,owner); i=bullets.indexOf(b); }
     b.pos.copy(pos); b.mesh.position.copy(pos); /*DEBUG-START*/const hp0=tgt.hp, iv=tgt.invulnT;/*DEBUG-END*/ NET.dbg.got++; hitFighter(b,tgt); /*DEBUG-START*/netTap(tgt.hp<hp0||tgt.dead?'applied':'nodmg',h,{iv,st:state});/*DEBUG-END*/ if(i>=0&&bullets[i]===b) removeBullet(i); }
   NET.hitSeen[peer]=mx; }
 // ---------- outgoing ----------
-function netRecordShot(o,d,f){ if(!NET.on) return; const sh=[R2(o.x),R2(o.y),R2(o.z),R3(d.x),R3(d.y),R3(d.z)]; if(!f||f===player){ NET.shots.push([++NET.shotId,...sh]); player.lastSid=NET.shotId; if(NET.shots.length>8) NET.shots.shift(); } else { f.nShots=f.nShots||[]; f.nShotId=(f.nShotId||0)+1; f.nShots.push([f.nShotId,...sh]); f.lastSid=f.nShotId; if(f.nShots.length>8) f.nShots.shift(); } }
+// a shot's last value says whether it's Empowered (older versions just ignore it)
+function netRecordShot(o,d,f,emp){ if(!NET.on) return; const sh=[R2(o.x),R2(o.y),R2(o.z),R3(d.x),R3(d.y),R3(d.z),emp?1:0]; if(!f||f===player){ NET.shots.push([++NET.shotId,...sh]); player.lastSid=NET.shotId; if(NET.shots.length>8) NET.shots.shift(); } else { f.nShots=f.nShots||[]; f.nShotId=(f.nShotId||0)+1; f.nShots.push([f.nShotId,...sh]); f.lastSid=f.nShotId; if(f.nShots.length>8) f.nShots.shift(); } }
 function netRecordBlock(f){ if(!NET.on) return; if(!f||f===player) NET.blockN++; else f.nBlock=(f.nBlock||0)+1; }
+const abyOut=f=>f.stats.abyss>0?[Math.round(abyCharge01(f)*20),f.abyN|0]:undefined; // Abyssal Countdown: charge (0-20) and how many times it went off
 const fstate=f=>[R2(f.pos.x),R2(f.pos.y),R2(f.pos.z),R2(f.vel.x),R2(f.vel.y),R2(f.vel.z),R3(f.yaw),R3(f.pitch),(f.dashT>0?1:0)|(f.onGround?2:0)];
 function netSend(){ const r=NET.room; if(!r||!NET.on) return; if(NET.kind==='battle'){ if(btHook) btHook.send(); return; } const p=player;
-  const o={ v:2, vr:GAME_VER, r:NET.role, nm:myName(), ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ht:NET.hits, hm:netMatchId(), ts:Math.round(performance.now()), sx:secretMine(), pk:NET.pk|0 };
+  const o={ v:2, vr:GAME_VER, r:NET.role, nm:myName(), ds:[settings.domeSkin|0,settings.domeCol||''], f:fstate(p), sh:NET.shots, bk:NET.blockN, c:p.cards, ht:NET.hits, hm:netMatchId(), ts:Math.round(performance.now()), sx:secretMine(), pk:NET.pk|0, ab:abyOut(p) };
   if(NET.role==='guest') o.want=NET.code;
   if(NET.role==='host'){ o.k=NET.kind; o.map=NET.kind==='ffa'?'ffa':curMapId; o.lob={seats:NET.seats.map(st=>[st.b?null:st.p,st.n,st.b?1:0]),st:NET.started?1:0};
     if(NET.started){ const S=fighters.slice().sort((a,b)=>a.slot-b.slot), n=Math.max(...S.map(f=>f.slot))+1, by=k=>S.find(f=>f.slot===k);
       const col=fn=>Array.from({length:n},(_,k)=>{ const f=by(k); return f?fn(f):0; });
       o.h={ m:NET.mid, ph:state, rn:roundNum, sc:col(f=>f.score), hp:col(f=>Math.max(0,Math.round(f.hp))), dd:col(f=>f.dead?1:0), w:lastWinner?lastWinner.slot:-1, t:Math.round(roundInfo.t*10)/10, mo:matchOverPending?1:0, sx:secretState(), ak:netAck(NET.seats.map(st=>st.b?null:st.p)), rj:NET.hitRej, px:col(f=>f.phoenixUsed|0) };
-      o.bots=fighters.filter(f=>f.ctl==='ai').map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts:o.ts})); } }
+      o.bots=fighters.filter(f=>f.ctl==='ai').map(f=>({s:f.slot,f:fstate(f),sh:f.nShots||[],bk:f.nBlock||0,c:f.cards,ts:o.ts,ab:abyOut(f)})); } }
   r.presence(o).catch(()=>{}); }
 // ---------- incoming ----------
 const isNum=v=>typeof v==='number'&&isFinite(v);
@@ -184,7 +186,7 @@ function netRx(peer,pr){
 // A new round puts everyone back on their stands. Forget where other players were before, and for a moment ignore any
 // update that still has them far from their own stand: their game hasn't reset yet, and showing it made them flash
 // up in the wrong place (sometimes right on your stand) for a split second.
-function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.gShot=null; f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
+function netFreshRound(){ if(!NET.on) return; const until=performance.now()+800; for(const f of fighters) if(f.ctl==='net'){ f.gShot=null; f.gRoundAt=performance.now(); f.gAbyEnd=0; f.rs=null; f.snaps=[]; f.netHold={until,x:f.pos.x,z:f.pos.z}; } }
 function netRxFighter(f,d){
   if(Array.isArray(d.ds)){ f.skin=clamp((d.ds[0]|0),0,DOME_SKINS.length-1); f.skinCol=(typeof d.ds[1]==='string'&&/^#[0-9a-f]{6}$/i.test(d.ds[1]))?d.ds[1]:''; }
   const H=f.netHold; if(H&&Array.isArray(d.f)&&d.f.length>=9){ if(performance.now()<H.until&&Math.hypot(d.f[0]-H.x,d.f[2]-H.z)>6) d={...d,f:null}; else f.netHold=null; }
@@ -192,9 +194,10 @@ function netRxFighter(f,d){
     f.rs={pos:V3(a[0],a[1],a[2]),vel:V3(a[3],a[4],a[5]),yaw:a[6],pitch:a[7],fl:a[8],at:now};
     f.snaps=f.snaps||[]; const L=f.snaps[f.snaps.length-1]; if(!L||ts>L.ts){ f.snaps.push({ts,pos:f.rs.pos,vel:f.rs.vel,yaw:a[6],pitch:a[7],fl:a[8]}); if(f.snaps.length>12) f.snaps.shift(); } f.clkKey=key; }
   if(Array.isArray(d.c)){ const ids=guardCards(f,d.c.filter(id=>typeof id==='string'&&CARDS[id]).slice(0,80)); const key=ids.join(','); if(key!==f.nrCards){ f.nrCards=key; const hp=f.hp; f.setCards(ids); if(state==='fight'||state==='roundover') f.hp=hp; updateCardStrips(); } }
-  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot&&guardShot(f,s)) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); }
-  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead&&guardDome(f)) doBlock(f,false); f.nrBlock=d.bk; } }
-function netRemoteFire(f,s){ if(state!=='fight'||f.dead) return; f.botAim=V3(s[4],s[5],s[6]).normalize(); NET.fireOrigin=V3(s[1],s[2],s[3]); NET.curSid=s[0]; try{ firePellets(f); } finally { NET.fireOrigin=null; NET.curSid=0; } f.burstQueue=0; }
+  if(isNum(d.bk)){ if(f.nrBlock>=0&&d.bk>f.nrBlock&&state==='fight'&&!f.dead&&guardDome(f)) doBlock(f,false); f.nrBlock=d.bk; }
+  if(Array.isArray(d.ab)&&d.ab.length>=2&&isNum(d.ab[0])&&isNum(d.ab[1])){ f.abyCr=clamp(d.ab[0]/20,0,1); const n=d.ab[1]|0; if(f.nrAby>=0&&n>f.nrAby&&state==='fight'&&!f.dead&&f.stats.abyss>0&&!(f.abyT>0)&&guardAbyss(f)) abyssStart(f); f.nrAby=n; } // Abyssal Countdown went off
+  if(Array.isArray(d.sh)){ let mx=f.nrShot; for(const s of d.sh){ if(!Array.isArray(s)||s.length<7||!s.every(isNum)) continue; if(f.nrShot>=0&&s[0]>f.nrShot&&guardShot(f,s)) netRemoteFire(f,s); mx=Math.max(mx,s[0]); } f.nrShot=Math.max(mx,0); } }
+function netRemoteFire(f,s){ if(state!=='fight'||f.dead) return; f.botAim=V3(s[4],s[5],s[6]).normalize(); NET.fireOrigin=V3(s[1],s[2],s[3]); NET.curSid=s[0]; NET.curEmp=s[7]===1; try{ firePellets(f); } finally { NET.fireOrigin=null; NET.curSid=0; NET.curEmp=false; } f.burstQueue=0; }
 function netGuestFollow(h){
   const ph=h.ph, rn=h.rn|0;
   if(isNum(h.m)&&h.m!==NET.rMid&&(ph==='countdown'||ph==='fight')&&rn===1){ NET.rMid=h.m; netStartLocal(); return; }

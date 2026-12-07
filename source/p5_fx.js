@@ -20,7 +20,7 @@ function spawnBullet(owner,origin,dir,o={}){
   const b={pos:origin.clone(),vel:dir.clone().multiplyScalar(s.speed),r,dmg:s.dmg,owner,s,bounces:s.bounces,life:o.remote?5:3.5,mesh:g,ring,tail,bounced:false,dist:0,age:0,remote:!!o.remote,tint:tint||owner.team.light,k:1};
   bullets.push(b); return b;
 }
-function placeBulletMesh(b,dt){ b.mesh.position.copy(b.pos); b.mesh.scale.setScalar(b.k*(1+Math.sin(b.age*40)*0.06)); b.ring.rotation.x+=dt*9; b.ring.rotation.y+=dt*6; const sp=b.vel.length(); const d=b.vel.clone().multiplyScalar(1/Math.max(0.01,sp)); const len=Math.min(b.dist,clamp(sp*0.05,0.6,3.4)); b.tail.visible=len>0.15; b.tail.scale.set(b.r*0.8*b.k,len,b.r*0.8*b.k); b.tail.quaternion.setFromUnitVectors(UP,d.clone().negate()); b.tail.position.copy(b.pos).addScaledVector(d,-len/2); }
+function placeBulletMesh(b,dt){ b.mesh.position.copy(b.pos); b.mesh.scale.setScalar(b.k*(1+Math.sin(b.age*40)*0.06)); b.ring.rotation.x+=dt*9; b.ring.rotation.y+=dt*6; if(b.ring2){ b.ring2.rotation.x-=dt*12; b.ring2.rotation.z+=dt*7; } const sp=b.vel.length(); const d=b.vel.clone().multiplyScalar(1/Math.max(0.01,sp)); const len=Math.min(b.dist,clamp(sp*0.05,0.6,3.4)); b.tail.visible=len>0.15; b.tail.scale.set(b.r*0.8*b.k,len,b.r*0.8*b.k); b.tail.quaternion.setFromUnitVectors(UP,d.clone().negate()); b.tail.position.copy(b.pos).addScaledVector(d,-len/2); }
 function removeBullet(i){ const b=bullets[i]; b.gone=true; scene.remove(b.mesh); scene.remove(b.tail); if(remoteCtl.b===b) remoteCtl.b=null; bullets.splice(i,1); }
 // sparks
 const partPool=[];
@@ -50,7 +50,7 @@ function updateExplosions(dt){ for(let i=explosions.length-1;i>=0;i--){ const e=
 // floating text
 const floatPool=[]; const floatLayer=$('floats');
 for(let i=0;i<26;i++){ const d=document.createElement('div'); d.className='float'; floatLayer.appendChild(d); floatPool.push({el:d,active:false,t:0,pos:V3(),dx:0}); }
-function floatText(pos,text,cls){ const f=floatPool.find(p=>!p.active)||floatPool[0]; f.active=true; f.t=0; f.pos.copy(pos); f.dx=rand(-20,20); f.el.textContent=text; f.el.className='float '+(cls||''); f.el.style.display='block'; }
+function floatText(pos,text,cls){ if(FX_PULSE&&cls==='status') return; const f=floatPool.find(p=>!p.active)||floatPool[0]; f.active=true; f.t=0; f.pos.copy(pos); f.dx=rand(-20,20); f.el.textContent=text; f.el.className='float '+(cls||''); f.el.style.display='block'; }
 const _proj=V3();
 function updateFloats(dt){ for(const f of floatPool){ if(!f.active) continue; f.t+=dt; if(f.t>0.95){ f.active=false; f.el.style.display='none'; continue; } _proj.copy(f.pos); _proj.y+=f.t*1.3; _proj.project(camera); if(_proj.z>1){ f.el.style.display='none'; continue; } f.el.style.display='block'; const pop=f.t<0.12? 0.6+f.t/0.12*0.7 : 1.3-Math.min(0.3,(f.t-0.12)*2); f.el.style.transform=`translate(-50%,-50%) translate(${((_proj.x+1)/2*window.innerWidth+f.dx*f.t).toFixed(1)}px,${((1-_proj.y)/2*window.innerHeight).toFixed(1)}px) scale(${pop.toFixed(2)}) rotate(${(f.dx*0.3).toFixed(1)}deg)`; f.el.style.opacity=String(1-Math.max(0,(f.t-0.6)/0.35)); } }
 
@@ -70,6 +70,8 @@ function addField(kind,pos,r,dur,owner,n){
     const d1=new T.Mesh(dg,dm(0xffffff,1)), d2=new T.Mesh(dg,dm(0xffa040,0.7)); for(const d of [d1,d2]){ d.position.y=H; d.renderOrder=10; g.add(d); } fd.d1=d1; fd.d2=d2;
     fd.flow=[]; const fm=new T.MeshBasicMaterial({color:col(0xffc8f4),transparent:true,blending:AB,depthWrite:false}); for(let k=0;k<44;k++){ const m=new T.Mesh(sphGeo,fm); g.add(m); fd.flow.push({m,a:rand(0,6.28),rr:rand(0.25,1)*r*1.9,y:rand(-0.5,1.0)}); }
     const ring=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:col(0x9a3cff),transparent:true,opacity:0.9,depthWrite:false,blending:AB})); ring.rotation.x=-Math.PI/2; ring.position.y=0.05; ring.scale.setScalar(r); g.add(ring); fd.ring=ring; SFX.blackhole(); }
+  else if(kind==='saw'){ const m=domeMat(0xff5252,0.12); setPal(m,SAW_PAL); const d=new T.Mesh(domeGeo,m); d.scale.setScalar(r); d.renderOrder=7; g.add(d); fd.d=d; fd.m=m;
+    const ring=new T.Mesh(discGeo,new T.MeshBasicMaterial({map:TX.ring,color:col(0xff5252),transparent:true,opacity:0.9,depthWrite:false,blending:T.AdditiveBlending})); ring.rotation.x=-Math.PI/2; ring.position.y=0.05; ring.scale.setScalar(r); g.add(ring); fd.ring=ring; }
   scene.add(g); fields.push(fd);
   const mine=fields.filter(f=>f.kind===kind&&f.owner===owner); if(mine.length>6){ const old=mine[0]; old.t=old.dur; }
   return fd;
@@ -95,7 +97,9 @@ function updateFields(dt,t){
         for(let q=0;q<18;q++){ const d=V3(rand(-1,1),rand(-0.2,1),rand(-1,1)).normalize(); spawnShard(c.clone(),d.multiplyScalar(rand(7,14)),[0xff4fd8,0xffffff,0xb07aff,0xffa040][q%4],rand(0.18,0.34),0.9,1); }
         SFX.supernova(); shakeT=Math.max(shakeT,0.75);
         for(const e of (state==='fight'?enemies(fd.owner):[])){ if(e.center().distanceTo(c)>=R*1.35+0.8) continue; e.stunT=Math.max(e.stunT,1.2+0.5*(fd.n-1)); floatText(e.center().add(V3(0,1.2,0)),'SUPERNOVA!','status'); applyDamage(e,15*fd.n,fd.owner,{cause:'nova'}); const pd=V3().subVectors(e.pos,fd.pos); pd.y=0; if(pd.lengthSq()<0.01) pd.set(1,0,0); pd.normalize(); e.vel.x=pd.x*9; e.vel.z=pd.z*9; e.vel.y=Math.max(e.vel.y,6); e.onGround=false; e.knockT=0.35; } } }
-    if(fd.t>=fd.dur){ scene.remove(fd.g); fields.splice(i,1); } }
+    else if(fd.kind==='saw'){ const u=fd.m.uniforms; u.opacity.value=Math.min(1,fd.t*6,(1-k)*5); u.time.value=t; fd.d.rotation.y=t*9; fd.ring.rotation.z=-t*10; fd.ring.material.opacity=0.9*Math.min(1,(1-k)*5);
+      if(state==='fight') for(const e of enemies(fd.owner)) if(!e.dead&&e.center().distanceTo(fd.pos)<fd.r+0.5) tickDamage(fd.owner,'sawF'+e.id,24*fd.n,dt,e,'dome',0xff5252); }
+    if(fd.t>=fd.dur){ scene.remove(fd.g); if(fd.kind==='saw') fd.m.dispose(); fields.splice(i,1); } }
 }
 function clearFields(){ for(const fd of fields) scene.remove(fd.g); fields.length=0; for(const s of stickies) scene.remove(s.m); stickies.length=0; for(const w of empShards){ scene.remove(w.mesh); w.m.dispose(); } empShards.length=0; }
 
@@ -150,6 +154,7 @@ function impactExtras(b,pos,target){
   if(s.explosive>0) explode(pos.clone(),(2.4+0.5*(s.explosive-1))*A,dmg*(1+0.25*(s.explosive-1)),b.owner,false);
   else if(s.splash>0){ const r=(1.3+0.1*s.splash)*A; spawnExplosionFx(pos,r,b.owner.color); for(const f of fighters){ if(f.dead||f.active===false||f.side===b.owner.side||f===target) continue; if(f.distTo(pos)<r+0.52) applyDamage(f,(s.splash+dmg*0.3)*P,b.owner,{cause:'blast'}); } }
   if(s.toxic>0){ const g=groundAt(pos.x,pos.z,pos.y+0.6,0.1); if(g!==null) addField('toxic',V3(pos.x,g,pos.z),(2.3+0.3*(s.toxic-1))*A,4*P,b.owner,s.toxic*P); }
+  if(b.emp) empowerLand(b,pos,target);
   if(s.timed>0){ const m=new T.Mesh(sphGeo,basic({color:0xffb347})); m.scale.setScalar((0.2+b.r*0.6)*A); const gl=sprite(0xffb347,1.6,0.9); m.add(gl); gl.scale.setScalar(6); scene.add(m); stickies.push({target:target||null,off:target? pos.clone().sub(target.pos):null,pos:pos.clone(),t:0,dmg:dmg*(target?0.6:1)*(1+0.3*(s.timed-1)),owner:b.owner,m,r:2.1*A,ms:A}); }
 }
 // where a stuck rocket points now: it rides on the body, so it turns when they turn
@@ -193,13 +198,14 @@ function firePellets(f){
   else dir=f.botAim? f.botAim.clone():f.aimDir();
   const at=(f.isPlayer&&settings.assist&&f.stats.remote===0)? assistTarget(origin,dir) : null;
   if(at){ const tgt=at.center(); const tf=tgt.distanceTo(origin)/f.stats.speed; tgt.addScaledVector(at.vel,Math.min(tf,0.7)*0.9); const want=V3().subVectors(tgt,origin).normalize(); const lim=(pad.used||TOUCH.on)?0.28:0.2, ang=dir.angleTo(want); if(ang<lim&&hasLOS(origin,at.center())) dir.lerp(want,ang<lim*0.5?1:0.85).normalize(); }
-  if(NET.on&&!NET.fireOrigin&&(f.isPlayer||(f.ctl==='ai'&&NET.role==='host'))) netRecordShot(origin,dir,f);
+  let emp=false; if(NET.fireOrigin){ emp=!!NET.curEmp; if(emp){ const S=f.empSids||(f.empSids=new Set()); S.add(NET.curSid|0); if(S.size>24) S.delete(S.values().next().value); } } else if(f.empReady&&f.stats.empower>0){ emp=true; f.empReady=false; } // Empower (p5c_power)
+  if(NET.on&&!NET.fireOrigin&&(f.isPlayer||(f.ctl==='ai'&&NET.role==='host'))) netRecordShot(origin,dir,f,emp);
   const n=f.stats.pellets, spread=f.stats.spread; let lead=null; f.volN=(f.volN||0)+1; const vol=f.id*100000+f.volN;
   for(let i=0;i<n;i++){
     const d=dir.clone();
     if(n>1||spread>0){ const sp=(n>1?Math.max(spread,0.05):spread); const a=rand(0,Math.PI*2), m=Math.sqrt(Math.random())*sp; const up=Math.abs(d.y)>0.9?V3(1,0,0):V3(0,1,0); const r=V3().crossVectors(d,up).normalize(); const u=V3().crossVectors(r,d).normalize(); d.addScaledVector(r,Math.cos(a)*m).addScaledVector(u,Math.sin(a)*m).normalize(); }
     const rem=f.stats.remote>0&&!NET.fireOrigin; const steer=rem&&i===0&&!(f.isPlayer&&remoteCtl.b);
-    const fr=f.stats.size*1.25; const o2=fr>0.32&&!NET.fireOrigin?origin.clone().addScaledVector(d,Math.min(fr-0.2,1.2)):origin; const b=spawnBullet(f,o2,d,{remote:steer}); b.sid=NET.fireOrigin?(NET.curSid|0):(f.lastSid|0); b.pi=i; b.vol=vol;
+    const fr=f.stats.size*1.25; const o2=fr>0.32&&!NET.fireOrigin?origin.clone().addScaledVector(d,Math.min(fr-0.2,1.2)):origin; const b=spawnBullet(f,o2,d,{remote:steer}); b.sid=NET.fireOrigin?(NET.curSid|0):(f.lastSid|0); b.pi=i; b.vol=vol; if(emp) empowerBullet(b,f);
     if(steer){ lead=b; if(f.isPlayer){ remoteCtl.b=b; const dd=dir; remoteCtl.yaw=Math.atan2(-dd.x,-dd.z); remoteCtl.pitch=Math.asin(clamp(dd.y,-1,1)); } }
     else if(rem){ const L=lead||(f.isPlayer?remoteCtl.b:null); if(L){ b.follow=L; b.fq=new T.Quaternion().setFromUnitVectors(L.vel.clone().normalize(),d); b.life=L.life; } }
   }
@@ -207,7 +213,8 @@ function firePellets(f){
   burst(origin,f.team.light,4,3.5,0.06,0.22,0);
 }
 // A shot that meets a dome bounces straight back at whoever fired it, carrying everything it had (poison, ice, rockets, blasts...)
-function reflectBullet(b,e){ const src=b.owner; b.owner=e; b.reflected=(b.reflected||0)+1; b.follow=null; if(b.remote){ b.remote=false; if(remoteCtl.b===b) remoteCtl.b=null; }
+// (a dome also soaks up an Empowered shot's power)
+function reflectBullet(b,e){ const src=b.owner; b.owner=e; b.emp=false; b.reflected=(b.reflected||0)+1; b.follow=null; if(b.remote){ b.remote=false; if(remoteCtl.b===b) remoteCtl.b=null; }
   const c=e.domeC(); const n=V3().subVectors(b.pos,c); if(n.lengthSq()<1e-4) n.set(0,1,0); n.normalize(); const sp=Math.max(b.vel.length(),20);
   let d; if(src&&!src.dead&&src!==e) d=V3().subVectors(src.center(),b.pos).normalize(); else d=b.vel.clone().reflect(n).normalize(); if(d.dot(n)<-0.2) d.addScaledVector(n,0.6).normalize();
   b.vel.copy(d).multiplyScalar(sp); b.pos.copy(c).addScaledVector(n,e.domeR()+b.r*(b.k||1)+0.08); b.life=Math.max(b.life,2.6); b.bounced=false; b.age=0;
@@ -222,22 +229,29 @@ function doBlock(f,isEcho,afterBlink){
   SFX.block(); const c=f.domeC(), R=f.domeR(); if(f.isPlayer&&!isEcho) matchStats.blocks++;
   shockRing(V3(c.x,c.y+0.05,c.z),f.team.light,R*1.3,0.5,R*0.2); shockRing(V3(c.x,c.y+0.07,c.z),0xffffff,R*1.05,0.3,R*0.1); flashAt(V3(c.x,c.y+R*0.5,c.z),f.team.light,R*2.4,0.25); burst(f.center(),f.team.light,12,R*2.4,0.08,0.35,0);
   for(let i=bullets.length-1;i>=0;i--){ const b=bullets[i]; if(b.owner!==f && b.pos.distanceTo(c)<R+b.r) reflectBullet(b,f); }
+  domeAbilities(f,c,R,false);
+  if(s.empower>0){ if(!f.empReady&&!isEcho&&f.isPlayer) floatText(f.center().add(V3(0,1.5,0)),'EMPOWERED','status'); f.empReady=true; f.gEmp=true; } // next shot is powered up (p5c_power)
+  if(s.tacreload>0){ f.ammo=s.ammo; f.reloading=false; if(f.isPlayer) SFX.tick(); }
+  if(s.echo>0&&!isEcho){ f.echoT=0.65; f.echoCount=s.echo; }
+}
+// Every on-block dome ability, around a point: your dome (a normal block) or where an Empower shot landed (land=true)
+function domeAbilities(f,c,R,land){ const s=f.stats, P0=land?c:f.pos, C0=land?c:f.center(); let GP=c;
+  if(land){ const g=groundAt(c.x,c.z,c.y+0.6,0.1); GP=g===null?c.clone():V3(c.x,g,c.z); }
   for(const e of enemies(f)){ const ed=e.center().distanceTo(c);
   if(ed<R+0.6){
     if(s.silence>0){ e.silenceT=Math.max(e.silenceT,2.5+1.5*s.silence); floatText(e.center().add(V3(0,1.5,0)),'SILENCED','status'); }
     if(s.frost>0){ applySlow(e,Math.min(0.8,0.5+0.1*s.frost),2.0+1.0*s.frost); floatText(e.center().add(V3(0,1.2,0)),'FROZEN!','status'); burst(e.center(),0xa8ecff,14,4,0.1,0.7,0.3); shockRing(V3(e.pos.x,e.pos.y+0.06,e.pos.z),0xa8ecff,1.6,0.5); }
     if(s.overpower>0){ applyDamage(e,0.15*f.maxHp()*s.overpower,f,{cause:'dome'}); burst(e.center(),0xff6f91,12,6,0.12,0.5,0); }
-    if(s.shock>0&&!e.dead){ const dir=V3().subVectors(e.pos,f.pos); dir.y=0; if(dir.lengthSq()<0.01) dir.set(rand(-1,1),0,rand(-1,1)); dir.normalize(); const force=20+6*(s.shock-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,8.2); e.onGround=false; e.knockT=0.55; e.stunT=Math.max(e.stunT,0.3); burst(e.center(),0xffffff,14,8,0.1,0.4,0); flashAt(e.center(),0x5b9dff,3,0.2); floatText(e.center().add(V3(0,1.2,0)),'LAUNCHED!','status'); if(e.isPlayer) shakeT=0.35; shockRing(V3(c.x,c.y+0.08,c.z),0xffffff,R*2.6,0.45,R*0.6); shockRing(V3(c.x,c.y+0.1,c.z),0x5b9dff,R*3.4,0.6,R*0.8); }
+    if(s.shock>0&&!e.dead){ const dir=V3().subVectors(e.pos,P0); dir.y=0; if(dir.lengthSq()<0.01) dir.set(rand(-1,1),0,rand(-1,1)); dir.normalize(); const force=20+6*(s.shock-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,8.2); e.onGround=false; e.knockT=0.55; e.stunT=Math.max(e.stunT,0.3); burst(e.center(),0xffffff,14,8,0.1,0.4,0); flashAt(e.center(),0x5b9dff,3,0.2); floatText(e.center().add(V3(0,1.2,0)),'LAUNCHED!','status'); if(e.isPlayer) shakeT=0.35; shockRing(V3(c.x,c.y+0.08,c.z),0xffffff,R*2.6,0.45,R*0.6); shockRing(V3(c.x,c.y+0.1,c.z),0x5b9dff,R*3.4,0.6,R*0.8); }
   }
-  if(s.implode>0&&ed<R*2+1&&!(s.shock>0&&ed<R+0.6)){ const dir=V3().subVectors(f.pos,e.pos); dir.y=0; if(dir.lengthSq()>0.3){ dir.normalize(); const force=13+4*(s.implode-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,3.5); e.onGround=false; floatText(e.center().add(V3(0,1.2,0)),'PULLED!','status'); for(let i=0;i<4;i++) ghostAt(e.center().lerp(f.center(),i/5),0x8f7bff); } shockRing(V3(c.x,c.y+0.08,c.z),0x8f7bff,R*0.3,0.45,R*2); }
+  if(s.implode>0&&ed<R*2+1&&!(s.shock>0&&ed<R+0.6)){ const dir=V3().subVectors(P0,e.pos); dir.y=0; if(dir.lengthSq()>0.3){ dir.normalize(); const force=13+4*(s.implode-1); e.vel.x=dir.x*force; e.vel.z=dir.z*force; e.vel.y=Math.max(e.vel.y,3.5); e.onGround=false; floatText(e.center().add(V3(0,1.2,0)),'PULLED!','status'); for(let i=0;i<4;i++) ghostAt(e.center().lerp(C0,i/5),0x8f7bff); } shockRing(V3(c.x,c.y+0.08,c.z),0x8f7bff,R*0.3,0.45,R*2); }
   }
-  if(s.bombs>0){ const n=6+3*(s.bombs-1); const a0=rand(0,6.28); for(let i=0;i<n;i++){ const a=a0+i/n*Math.PI*2; spawnBomb(f,f.center(),V3(Math.cos(a),0,Math.sin(a)),R); } }
-  if(s.emp>0){ const m=domeMat(0x46e0d0,0.1); setPal(m,[new T.Color(0x46e0d0),new T.Color(0xa8f7ee),new T.Color(f.team.light)]); const mesh=new T.Mesh(domeGeo,m); mesh.position.copy(c); mesh.renderOrder=7; mesh.scale.setScalar(R); scene.add(mesh); empShards.push({mesh,m,c:c.clone(),r0:R,r1:R*2.3,t:0,dur:0.45,owner:f,n:s.emp,hit:new Set(fighters)}); empBurst(f,c,s.emp); SFX.zap(); }
-  if(s.heal>0) addField('heal',c.clone(),R,4,f,s.heal);
-  if(s.nova>0){ const fw=f.forward(); const p=V3(c.x+fw.x*R*0.9,c.y,c.z+fw.z*R*0.9); const g=groundAt(p.x,p.z,c.y+1,0.1); addField('nova',g===null?c.clone():V3(p.x,g,p.z),R*1.2*(1+0.2*(s.nova-1)),1.5,f,s.nova); }
-  if(s.saw>0) f.sawT=1.6+0.8*s.saw;
-  if(s.tacreload>0){ f.ammo=s.ammo; f.reloading=false; if(f.isPlayer) SFX.tick(); }
-  if(s.echo>0&&!isEcho){ f.echoT=0.65; f.echoCount=s.echo; }
+  if(s.bombs>0){ const n=6+3*(s.bombs-1); const a0=rand(0,6.28); for(let i=0;i<n;i++){ const a=a0+i/n*Math.PI*2; spawnBomb(f,C0,V3(Math.cos(a),0,Math.sin(a)),R); } }
+  if(s.emp>0){ const m=domeMat(0x46e0d0,0.1); setPal(m,[new T.Color(0x46e0d0),new T.Color(0xa8f7ee),new T.Color(f.team.light)]); const mesh=new T.Mesh(domeGeo,m); mesh.position.copy(c); mesh.renderOrder=7; mesh.scale.setScalar(R); scene.add(mesh); empShards.push({mesh,m,c:c.clone(),r0:R,r1:R*2.3,t:0,dur:0.45,owner:f,n:s.emp,hit:new Set(fighters)}); empBurst(f,c,s.emp); if(!FX_PULSE||(f.abyK|0)%4===1) SFX.zap(); }
+  if(s.heal>0) addField('heal',land?GP.clone():c.clone(),R,4,f,s.heal);
+  if(s.nova>0&&land) addField('nova',GP.clone(),R*1.2*(1+0.2*(s.nova-1)),1.5,f,s.nova);
+  else if(s.nova>0){ const fw=f.forward(); const p=V3(c.x+fw.x*R*0.9,c.y,c.z+fw.z*R*0.9); const g=groundAt(p.x,p.z,c.y+1,0.1); addField('nova',g===null?c.clone():V3(p.x,g,p.z),R*1.2*(1+0.2*(s.nova-1)),1.5,f,s.nova); }
+  if(s.saw>0){ if(land) addField('saw',GP.clone(),R,1.6+0.8*s.saw,f,s.saw); else f.sawT=1.6+0.8*s.saw; }
 }
 let bombMat=null, fuseMat=null; const bombGeo=new T.SphereGeometry(0.24,14,10);
 function spawnBomb(owner,pos,dir,R){ if(!bombMat){ bombMat=toon({color:0x232a42}); fuseMat=basic({color:0xffe14d}); } const m=new T.Mesh(bombGeo,bombMat); m.castShadow=true; outl(m,1.15); const band=new T.Mesh(new T.TorusGeometry(0.245,0.03,6,16),basic({color:owner.color})); band.rotation.x=Math.PI/2; m.add(band); const fuse=new T.Mesh(new T.SphereGeometry(0.07,8,6),fuseMat); fuse.position.y=0.29; m.add(fuse); scene.add(m); bombs.push({owner,pos:pos.clone(),vel:dir.clone().multiplyScalar(R*2.2+2).add(V3(0,5.5,0)),t:0,m,fuse}); }
