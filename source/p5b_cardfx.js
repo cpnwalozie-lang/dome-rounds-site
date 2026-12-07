@@ -127,13 +127,15 @@ function updateStars(f,dt,t){ const S=ensureStars(f); const on=f.dazzleN>0&&!f.d
   if(f.dazzleN!==S.lastN){ if(f.dazzleN>0) S.pulse=1; S.lastN=f.dazzleN; } S.pulse=Math.max(0,S.pulse-dt*3);
   S.g.visible=S.amt>0.01; if(!S.g.visible) return; S.g.rotation.y=t*4.2; S.g.scale.setScalar(S.amt*(1+S.pulse*0.25));
   S.list.forEach((s,i)=>{ const a=i/S.list.length*Math.PI*2; s.position.set(Math.cos(a)*0.5,Math.sin(t*6+i*1.3)*0.06,Math.sin(a)*0.42); s.rotation.set(0,-a+t*2,Math.sin(t*5+i)*0.4); }); }
-let dzEl=null, dzStars=[], dzAmt=0, dzPulse=0, dzLastN=0;
+let dzEl=null, dzStars=[], dzAmt=0, dzPulse=0, dzLastN=0, stEl=null, stAmt=0; // stAmt: standing in an enemy's Static Field (a lighter, crackly haze)
 function updateDazzleView(dt,t){ if(!dzEl){ dzEl=document.getElementById('dazzle'); if(!dzEl) return; dzStars=[...dzEl.querySelectorAll('b')]; }
   const on=player.dazzleN>0&&!player.dead&&state==='fight'; dzAmt=approach(dzAmt,on?1:0,dt*(on?5:2));
   if(player.dazzleN!==dzLastN){ if(player.dazzleN>0) dzPulse=1; dzLastN=player.dazzleN; } dzPulse=Math.max(0,dzPulse-dt*2.5);
-  const cv=renderer.domElement; if(dzAmt<0.005){ if(cv._dz){ cv._dz=false; cv.style.filter=''; } } else { cv._dz=true; const bl=dzAmt*(1.8+1.3*Math.min(player.dazzleN,3))+dzPulse*2.5+Math.sin(t*5)*0.4*dzAmt; cv.style.filter=`blur(${Math.max(0,bl).toFixed(1)}px) saturate(${(1+0.4*dzAmt).toFixed(2)}) brightness(${(1+0.12*dzAmt).toFixed(2)})`; } // really blurs your view
+  const sOn=!!player.staticIn&&!player.dead&&state==='fight'; stAmt=approach(stAmt,sOn?1:0,dt*(sOn?4:2.5)); const fl=0.6+0.4*Math.abs(Math.sin(t*23)*Math.sin(t*7.3));
+  if(!stEl) stEl=document.getElementById('staticHaze'); if(stEl) stEl.style.opacity=(stAmt*(0.65+0.35*fl)).toFixed(3);
+  const cv=renderer.domElement; if(dzAmt<0.005&&stAmt<0.005){ if(cv._dz){ cv._dz=false; cv.style.filter=''; } } else { cv._dz=true; const bl=(dzAmt>=0.005?dzAmt*(2.6+1.6*Math.min(player.dazzleN,3))+dzPulse*3+Math.sin(t*5)*0.4*dzAmt:0)+stAmt*(1.1+0.7*fl); cv.style.filter=`blur(${Math.max(0,bl).toFixed(1)}px) saturate(${(1+0.4*dzAmt+0.15*stAmt).toFixed(2)}) brightness(${(1+0.12*dzAmt+0.06*stAmt*fl).toFixed(2)})`; } // really blurs your view
   dzEl.style.opacity=dzAmt.toFixed(3); if(dzAmt<0.005) return;
-  const r=68-24*dzAmt-dzPulse*8+Math.sin(t*6)*2.5*dzAmt; dzEl.style.setProperty('--r',r.toFixed(1)+'%'); dzEl.style.setProperty('--b',(3+6*dzAmt+dzPulse*4).toFixed(1)+'px');
+  const r=68-24*dzAmt-dzPulse*8+Math.sin(t*6)*2.5*dzAmt; dzEl.style.setProperty('--r',r.toFixed(1)+'%'); dzEl.style.setProperty('--b',(4+8*dzAmt+dzPulse*5).toFixed(1)+'px');
   dzStars.forEach((s,i)=>{ const a=i/dzStars.length*Math.PI*2+t*0.9; s.style.transform=`translate(-50%,-50%) translate(${(Math.cos(a)*40).toFixed(1)}vw,${(Math.sin(a)*38).toFixed(1)}vh) rotate(${(t*120+i*40)%360}deg) scale(${(0.8+0.3*Math.sin(t*5+i)).toFixed(2)})`; }); }
 
 // ================= MAGNET SHOT =================

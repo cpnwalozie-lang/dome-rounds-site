@@ -263,6 +263,10 @@ class Fighter{
     const rim=add(bg,new T.TorusGeometry(0.235,0.04,10,28),soft(col(0xe6ecf7),0.4),0,0.95,0); rim.rotation.x=Math.PI/2;
     const core=add(bg,new T.CylinderGeometry(0.16,0.16,0.03,22),basic({color:tc.light}),0,0.88,0); core.castShadow=false; this.core=core;
     const mg2=sprite(tc.light,1.1,0); mg2.position.y=1.02; bg.add(mg2); this.muzzleGlow=mg2;
+    { const eg=new T.Group(); eg.visible=false; bg.add(eg); this.empGlow=eg; // Empower ready: violet glow round the blaster
+      const g1=new T.Sprite(new T.SpriteMaterial({map:TX.glow,color:col(0xb07aff),blending:T.AdditiveBlending,transparent:true,depthWrite:false,depthTest:false,opacity:0.9})); g1.position.y=0.5; g1.scale.setScalar(3); g1.renderOrder=12; eg.add(g1);
+      const g2=new T.Sprite(new T.SpriteMaterial({map:TX.glow,color:col(0xffffff),blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0.8})); g2.position.y=1.0; g2.scale.setScalar(0.9); eg.add(g2);
+      const rm=new T.MeshBasicMaterial({color:col(0xd7b8ff),transparent:true,opacity:0.9,blending:T.AdditiveBlending,depthWrite:false}); const r1=new T.Mesh(new T.TorusGeometry(0.33,0.025,6,32),rm); r1.position.y=0.35; r1.rotation.x=Math.PI/2; eg.add(r1); const r2=r1.clone(); r2.material=rm.clone(); r2.position.y=0.75; r2.scale.setScalar(0.85); eg.add(r2); this.empRings=[r1,r2]; this.empSpr=[g1,g2]; }
     const fl=new T.Sprite(new T.SpriteMaterial({map:TX.flash,color:col(tc.light),blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:0})); fl.position.y=1.1; fl.scale.setScalar(1.6); bg.add(fl); this.flash=fl;
     const muzzle=new T.Object3D(); muzzle.position.y=1.02; bg.add(muzzle); this.muzzle=muzzle;
     // legs: hip → knee → shoe
@@ -368,6 +372,7 @@ class Fighter{
     this.recoil=approach(this.recoil,0,dt*5);
     this.cannon.rotation.x=this.pitch+this.recoil*0.3-this.rig.rotation.x; this.cannon.position.z=-0.02+this.recoil*0.14;
     this.core.material.color.copy(col(this.team.light)).multiplyScalar(this.reloading?0.25+0.2*Math.sin(t*20):1); this.chest.material=this.core.material;
+    { const on=!!(this.empReady&&this.stats.empower>0&&!this.dead); this.empGlow.visible=on; const em=this.mCannon.emissive; if(on){ em.setHex(0x9b5cff); this.mCannon.emissiveIntensity=0.9+0.5*Math.sin(t*10); } else if(this.mCannon.emissiveIntensity>0){ em.setHex(0x000000); this.mCannon.emissiveIntensity=0; } if(on){ const p=0.75+0.25*Math.sin(t*10); this.empSpr[0].material.opacity=0.45+0.3*p; this.empSpr[0].scale.setScalar(2.6+0.6*p); this.empSpr[1].material.opacity=0.6*p; this.empRings[0].position.y=0.25+((t*1.6)%1)*0.75; this.empRings[1].position.y=0.25+((t*1.6+0.5)%1)*0.75; for(const r of this.empRings){ const k=(r.position.y-0.25)/0.75; r.material.opacity=0.9*Math.sin(k*Math.PI); } } }
     this.muzzleGlow.material.opacity=Math.max((this.reloading?0:0.3+Math.sin(t*9)*0.08),this.muzzleGlow.material.opacity-dt*7);
     this.flash.material.opacity=Math.max(0,this.flash.material.opacity-dt*14); this.flash.material.rotation+=dt*20;
     // visor eyes show the mood

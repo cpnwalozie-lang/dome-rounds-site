@@ -98,7 +98,7 @@ function updateFields(dt,t){
         SFX.supernova(); shakeT=Math.max(shakeT,0.75);
         for(const e of (state==='fight'?enemies(fd.owner):[])){ if(e.center().distanceTo(c)>=R*1.35+0.8) continue; e.stunT=Math.max(e.stunT,1.2+0.5*(fd.n-1)); floatText(e.center().add(V3(0,1.2,0)),'SUPERNOVA!','status'); applyDamage(e,15*fd.n,fd.owner,{cause:'nova'}); const pd=V3().subVectors(e.pos,fd.pos); pd.y=0; if(pd.lengthSq()<0.01) pd.set(1,0,0); pd.normalize(); e.vel.x=pd.x*9; e.vel.z=pd.z*9; e.vel.y=Math.max(e.vel.y,6); e.onGround=false; e.knockT=0.35; } } }
     else if(fd.kind==='saw'){ const u=fd.m.uniforms; u.opacity.value=Math.min(1,fd.t*6,(1-k)*5); u.time.value=t; fd.d.rotation.y=t*9; fd.ring.rotation.z=-t*10; fd.ring.material.opacity=0.9*Math.min(1,(1-k)*5);
-      if(state==='fight') for(const e of enemies(fd.owner)) if(!e.dead&&e.center().distanceTo(fd.pos)<fd.r+0.5) tickDamage(fd.owner,'sawF'+e.id,24*fd.n,dt,e,'dome',0xff5252); }
+      if(state==='fight') for(const e of enemies(fd.owner)) if(!e.dead&&e.center().distanceTo(fd.pos)<fd.r+0.5) tickDamage(fd.owner,'sawF'+e.id,40*fd.n,dt,e,'dome',0xff5252,5); }
     if(fd.t>=fd.dur){ scene.remove(fd.g); if(fd.kind==='saw') fd.m.dispose(); fields.splice(i,1); } }
 }
 function clearFields(){ for(const fd of fields) scene.remove(fd.g); fields.length=0; for(const s of stickies) scene.remove(s.m); stickies.length=0; for(const w of empShards){ scene.remove(w.mesh); w.m.dispose(); } empShards.length=0; }
@@ -198,7 +198,7 @@ function firePellets(f){
   else dir=f.botAim? f.botAim.clone():f.aimDir();
   const at=(f.isPlayer&&settings.assist&&f.stats.remote===0)? assistTarget(origin,dir) : null;
   if(at){ const tgt=at.center(); const tf=tgt.distanceTo(origin)/f.stats.speed; tgt.addScaledVector(at.vel,Math.min(tf,0.7)*0.9); const want=V3().subVectors(tgt,origin).normalize(); const lim=(pad.used||TOUCH.on)?0.28:0.2, ang=dir.angleTo(want); if(ang<lim&&hasLOS(origin,at.center())) dir.lerp(want,ang<lim*0.5?1:0.85).normalize(); }
-  let emp=false; if(NET.fireOrigin){ emp=!!NET.curEmp; if(emp){ const S=f.empSids||(f.empSids=new Set()); S.add(NET.curSid|0); if(S.size>24) S.delete(S.values().next().value); } } else if(f.empReady&&f.stats.empower>0){ emp=true; f.empReady=false; } // Empower (p5c_power)
+  let emp=false; if(NET.fireOrigin){ emp=!!NET.curEmp; f.empReady=false; if(emp){ const S=f.empSids||(f.empSids=new Set()); S.add(NET.curSid|0); if(S.size>24) S.delete(S.values().next().value); } } else if(f.empReady&&f.stats.empower>0){ emp=true; f.empReady=false; } // Empower (p5c_power)
   if(NET.on&&!NET.fireOrigin&&(f.isPlayer||(f.ctl==='ai'&&NET.role==='host'))) netRecordShot(origin,dir,f,emp);
   const n=f.stats.pellets, spread=f.stats.spread; let lead=null; f.volN=(f.volN||0)+1; const vol=f.id*100000+f.volN;
   for(let i=0;i<n;i++){
